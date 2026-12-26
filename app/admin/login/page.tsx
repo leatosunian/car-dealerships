@@ -1,33 +1,41 @@
 import LoginForm from "@/components/admin/login/LoginForm";
-import Image from "next/image";
-import logo from "@/public/logomuestra.png";
 import React from "react";
 import { Metadata } from "next";
-import { Card } from "@/components/ui/card";
+import { site } from "@/lib/site";
+import { Mark } from "@/components/site/icons";
+
 export const metadata: Metadata = {
-  title: "Iniciar sesión | Panel de administración",
-  description:
-    "Distrito Automotor, concesionaria de vehículos ubicada en Mar del Plata, Buenos Aires",
+  title: "Iniciar sesión",
 };
 
+// Login del panel: hoja grafito con el mensaje a un lado y el formulario al otro.
+// En celular la hoja queda arriba y mas baja (ver .gf-login-sheet en grafito.css).
 const Login = () => {
   return (
-    <>
-      <div className="flex justify-center w-full h-fit">
-        <Image alt="as" src={logo} className="mx-auto mt-6" width={80} />
-      </div>
-      <div
-        style={{ height: "calc(100vh - 70px)" }}
-        className="flex flex-col items-center justify-center w-full dark"
-      >
-        <Card className="flex flex-col gap-8 p-7 w-fit h-fit dark">
-          <span className="text-2xl font-normal text-left " style={{ lineHeight: '20px' }}>
-            Iniciar sesión
-          </span>
-          <LoginForm />
-        </Card>
-      </div>
-    </>
+    <div className="gf-login">
+      <section className="gf-login-sheet gf-rise">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <Mark size={36} radius={10} bg="var(--mist)" />
+            <span style={{ fontWeight: 600, fontSize: 16 }}>{site.fullName}</span>
+          </div>
+          <span style={{ fontSize: 13, color: "var(--fog)" }}>Panel interno</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+          <h1>
+            Todo el salón,
+            <br />
+            en una pantalla.
+          </h1>
+          <p style={{ margin: 0, maxWidth: 440, fontSize: 16, lineHeight: 1.55, color: "var(--fog)" }}>
+            Stock, leads, presupuestos y cotizaciones del sitio. Lo mismo que ve el cliente en la web, del otro lado del mostrador.
+          </p>
+        </div>
+      </section>
+      <section className="gf-login-form">
+        <LoginForm />
+      </section>
+    </div>
   );
 };
 

@@ -1,4 +1,5 @@
 "use client";
+import { SectionSkeleton } from "@/components/admin/grafito/ui";
 import { Separator } from "@/components/ui/separator";
 import React, { cache, useEffect, useState } from "react";
 import {
@@ -422,12 +423,7 @@ const CreateBudgetForm = () => {
     <>
       {loading && (
         <>
-          <div
-            className="flex items-center justify-center w-full overflow-y-hidden bg-white dark:bg-background"
-            style={{ zIndex: "99999999", height: "67vh" }}
-          >
-            <div className=" loader"></div>
-          </div>
+          <SectionSkeleton />
         </>
       )}
 

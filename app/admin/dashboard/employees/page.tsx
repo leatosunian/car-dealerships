@@ -1,4 +1,7 @@
 "use client";
+import { readJson } from "@/lib/read-json";
+import { PageHeader } from "@/components/admin/grafito/ui";
+import { Plus } from "lucide-react";
 import EmployeesChart from "@/components/admin/dashboard/employees/EmployeesChart";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@radix-ui/react-select";
@@ -54,6 +57,10 @@ const EmployeesPage = () => {
   });
   const { toast } = useToast();
   const [openCreateDialog, setOpenCreateDialog] = useState<boolean>(false);
+  // Esta pagina es de cliente y no puede exportar metadata, asi que el titulo de la pestaña se pone a mano.
+  useEffect(() => {
+    document.title = "Empleados | Panel Ribera";
+  }, []);
   const [loading, setLoading] = useState(false);
   const [employees, setEmployees] = useState<IAdmin[]>([]);
 
@@ -62,7 +69,7 @@ const EmployeesPage = () => {
       const employeesFetch = await fetch("/api/employees", {
         method: "GET",
         cache: "no-store",
-      }).then((response) => response.json());
+      }).then(readJson);
       console.log(employeesFetch);
 
       setEmployees(employeesFetch.employees);
@@ -72,7 +79,6 @@ const EmployeesPage = () => {
 
   // ADD NEW EMPLOYEE FUNCTION
   async function onSubmit(values: any) {
-    console.log(values);
     values.uuid = uuidv4();
     setOpenCreateDialog(false);
     setLoading(true);
@@ -80,7 +86,7 @@ const EmployeesPage = () => {
       const newEmployee = await fetch("/api/employees", {
         method: "POST",
         body: JSON.stringify(values),
-      }).then((response) => response.json());
+      }).then(readJson);
       console.log(newEmployee);
       getEmployees();
       setLoading(false);
@@ -271,19 +277,19 @@ const EmployeesPage = () => {
         </DialogContent>
       </Dialog>
       {/* create employee modal */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-medium ">Mis empleados</h2>
-        <Button
-          onClick={() => setOpenCreateDialog(true)}
-          variant="outline"
-          className="p-2 w-fit h-fit"
-        >
-          <TiUserAdd size={20} className="w-fit h-fit" />
-        </Button>
-      </div>
-      <Separator className="my-4" />
+      <PageHeader
+        eyebrow="Solo lo ven los administradores"
+        title="Empleados"
+        count={employees?.length || undefined}
+        actions={
+          <button type="button" className="gf-btn dark" onClick={() => setOpenCreateDialog(true)}>
+            <Plus size={16} aria-hidden="true" />
+            Nuevo empleado
+          </button>
+        }
+      />
       <div>
-        <div className="grid gap-0 ">
+        <div className="grid gap-0 gf-card">
           {/* EDIT PRODUCT FORM */}
           <EmployeesChart employeesFetch={employees} onCreated={() => getEmployees()} />
         </div>

@@ -1,0 +1,594 @@
+/* Sistema visual del panel (direccion "Grafito"). Es el mismo lenguaje del sitio publico
+   (ribera.css) pero para el admin: fondo niebla, rail oscuro y un solo acento que es el negro.
+   Todo vive bajo .gf asi no se mezcla con el sitio publico, que usa .rb. */
+
+/* Los popovers, selects y dialogs de Radix se montan en un portal colgado del body,
+   fuera de .gf. Por eso las variables tambien se definen en body:has(.gf): si el panel
+   esta montado, el portal hereda la misma paleta y no aparece un dialog con los colores viejos. */
+.gf,
+body:has(.gf) {
+  --ink: #161616;
+  --ink-2: #1e1e1d;
+  --ink-3: #232322;
+  --ink-4: #2c2c2b;
+  --ink-5: #3a3a38;
+  --mist: #ecebe8;
+  --panel: #f7f7f5;
+  --stone: #dad9d4;
+  --line: #e2e1dd;
+  --edge: #d3d2cd;
+  --muted: #5e5e5a;
+  --fog: #a6a6a0;
+  --ash: #8a8a85;
+  --silver: #c9c9c4;
+  --ok: #2f6b3a;
+  --ok-bg: #e2efe4;
+  --warn: #8a5a00;
+  --warn-bg: #f6ecd9;
+  --bad: #a3341a;
+  --bad-bg: #f6ddd6;
+  --info: #2b5fab;
+  --info-bg: #e3ebf6;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Variables de shadcn en HSL. Las piso para que los formularios grandes que no reescribimos
+     (ficha del lead, alta de vehiculo, presupuesto) tomen la paleta Grafito sin tocarles la logica.
+     Por ejemplo --primary pasa a ser el grafito #161616 y los botones default quedan negros. */
+  --background: 45 8% 92%;
+  --foreground: 0 0% 9%;
+  --card: 60 9% 97%;
+  --card-foreground: 0 0% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 9%;
+  --primary: 0 0% 9%;
+  --primary-foreground: 45 8% 92%;
+  --secondary: 48 7% 88%;
+  --secondary-foreground: 0 0% 9%;
+  --muted: 48 7% 88%;
+  --muted-foreground: 60 2% 36%;
+  --accent: 48 7% 88%;
+  --accent-foreground: 0 0% 9%;
+  --destructive: 12 72% 37%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 48 7% 86%;
+  --input: 50 6% 80%;
+  --ring: 0 0% 9%;
+  --radius: 0.9rem;
+}
+
+body:has(.gf) {
+  background: var(--mist);
+}
+
+.gf {
+  min-height: 100dvh;
+  background: var(--mist);
+  color: var(--ink);
+  font-family: var(--font-onest), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Los portales de Radix tambien usan Onest, si no quedarian en Inter. */
+body:has(.gf) [data-radix-popper-content-wrapper],
+body:has(.gf) [role="dialog"],
+body:has(.gf) [role="alertdialog"] {
+  font-family: var(--font-onest), system-ui, sans-serif;
+}
+
+.gf .num { font-variant-numeric: tabular-nums; }
+.gf .mut { color: var(--muted); }
+.gf :is(a, button, input, select, textarea) {
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s var(--ease);
+}
+
+/* Los inputs, textareas y selects de shadcn usan bg-background, que en Grafito es la niebla.
+   Adentro de una tarjeta (que ya es un gris claro) quedaban apagados, asi que ahi van en blanco,
+   como en la maqueta. Fuera de las tarjetas siguen con el fondo de siempre. */
+.gf :is(.gf-card, .bg-card) :is(input, textarea, button[role="combobox"]).bg-background {
+  background-color: #fff;
+}
+
+/* Shell: rail oscuro a la izquierda y contenido a la derecha */
+
+.gf-shell { display: flex; min-height: 100dvh; }
+
+.gf-rail {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  width: 256px;
+  flex: none;
+  background: var(--ink);
+  color: var(--mist);
+  padding: 20px 14px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.gf-brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 14px; color: var(--mist); text-decoration: none; }
+
+.gf-nav { display: flex; flex-direction: column; gap: 2px; }
+.gf-nav h4 { margin: 18px 12px 6px; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--ash); }
+.gf-nav a {
+  position: relative;
+  display: flex; align-items: center; gap: 12px;
+  min-height: 40px; padding: 0 12px; border-radius: 12px;
+  color: var(--silver); text-decoration: none; font-size: 14px;
+}
+.gf-nav a:hover { background: var(--ink-3); color: #fff; }
+.gf-nav a[aria-current="page"] { color: var(--ink); font-weight: 500; }
+.gf-nav a > * { position: relative; z-index: 1; }
+/* La pastilla clara del item activo se anima entre items con layoutId de framer-motion,
+   asi que va en un span aparte que queda detras del texto. */
+.gf-nav .gf-nav-pill { position: absolute; inset: 0; border-radius: 12px; background: var(--mist); z-index: 0; }
+.gf-nav .ct { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ash); }
+.gf-nav a[aria-current="page"] .ct { color: var(--muted); }
+.gf-nav .ct.new { color: #7fcb8f; }
+.gf-nav a[aria-current="page"] .ct.new { color: var(--ok); }
+
+.gf-user { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; background: var(--ink-2); }
+.gf-avatar {
+  width: 36px; height: 36px; border-radius: 50%; flex: none;
+  background: var(--ink-5); color: var(--mist);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 600;
+}
+.gf-user button { margin-left: auto; border: 0; background: transparent; color: var(--fog); font: inherit; font-size: 13px; cursor: pointer; min-height: 36px; padding: 0 6px; border-radius: 8px; }
+.gf-user button:hover { color: #fff; }
+
+.gf-main { flex: 1 1 auto; min-width: 0; padding: 28px 32px 48px; box-sizing: border-box; }
+
+/* Barra superior que solo aparece en celular, con el boton que abre el rail como cajon */
+.gf-topbar { display: none; }
+
+@media (max-width: 1023px) {
+  .gf-rail.is-desktop { display: none; }
+  .gf-topbar {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 60px; padding: 0 16px;
+    background: var(--ink); color: var(--mist);
+  }
+  .gf-topbar button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--ink-3); color: var(--mist); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .gf-main { padding: 20px 16px 40px; }
+  /* Sin el rail, la barra superior y el contenido van uno abajo del otro. Si el shell siguiera
+     en fila, la barra quedaba como una columna angosta al lado del contenido. */
+  .gf-shell { flex-direction: column; }
+}
+.gf-drawer-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(22, 22, 22, 0.5); }
+.gf-drawer { position: fixed; top: 0; left: 0; bottom: 0; z-index: 61; width: min(300px, 86vw); height: 100dvh; }
+
+/* Encabezado de cada vista */
+
+.gf-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.gf-eyebrow { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+.gf-eyebrow a { color: var(--muted); text-decoration: none; }
+.gf-eyebrow a:hover { color: var(--ink); }
+.gf-title { margin: 0; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.05; font-weight: 600; letter-spacing: -0.025em; }
+.gf-title .ct { color: var(--fog); font-variant-numeric: tabular-nums; }
+.gf-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+/* Piezas sueltas */
+
+.gf-card { background: var(--panel); border-radius: 24px; padding: 24px; box-sizing: border-box; }
+.gf-card.dark { background: var(--ink); color: var(--mist); }
+.gf-card h2 { margin: 0; font-size: 17px; font-weight: 600; }
+
+.gf-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid var(--edge); background: #fff; color: var(--ink);
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+.gf-btn:hover { border-color: var(--ink); }
+.gf-btn:active { transform: scale(0.98); }
+.gf-btn.dark { background: var(--ink); border-color: var(--ink); color: var(--mist); }
+.gf-btn.dark:hover { background: var(--ink-4); }
+.gf-btn.sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.gf-btn.danger { color: var(--bad); border-color: #e0b4a8; }
+.gf-btn:disabled { opacity: 0.5; cursor: default; }
+
+.gf-icon-btn { width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.gf-icon-btn:hover { background: var(--line); color: var(--ink); }
+
+.gf-seg { display: inline-flex; flex-wrap: wrap; padding: 4px; border-radius: 999px; background: var(--stone); gap: 2px; }
+.gf-seg button { position: relative; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 13px; color: #3a3a38; cursor: pointer; }
+.gf-seg button > span { position: relative; z-index: 1; }
+.gf-seg button[aria-pressed="true"] { color: var(--ink); font-weight: 500; }
+.gf-seg .gf-seg-pill { position: absolute; inset: 0; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(22, 22, 22, 0.08); z-index: 0; }
+
+.gf-search { position: relative; display: block; }
+.gf-search svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.gf-search input {
+  height: 44px; width: 280px; max-width: 100%;
+  border: 1px solid var(--edge); border-radius: 999px; background: #fff;
+  padding: 0 18px 0 42px; font: inherit; font-size: 14px; color: var(--ink); box-sizing: border-box;
+}
+.gf-search input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+.gf-pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.gf-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+
+.gf-table-wrap { background: var(--panel); border-radius: 24px; padding: 8px 8px 4px; overflow-x: auto; }
+.gf-table { width: 100%; border-collapse: collapse; min-width: 860px; }
+.gf-table th { font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.gf-table td { padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: middle; }
+.gf-table tbody tr:hover td { background: #fff; }
+.gf-table tbody tr:last-child td { border-bottom: 0; }
+
+.gf-thumb { width: 76px; height: 52px; border-radius: 10px; object-fit: cover; background: var(--stone); flex: none; display: block; }
+.gf-thumb.empty {
+  background: repeating-linear-gradient(135deg, var(--stone) 0 6px, var(--line) 6px 12px);
+  display: flex; align-items: center; justify-content: center; font-size: 10px; letter-spacing: .06em; color: var(--muted);
+}
+
+.gf-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 72px 16px; text-align: center; }
+.gf-empty h3 { margin: 0; font-size: 20px; font-weight: 600; }
+.gf-empty p { margin: 0; font-size: 14px; color: var(--muted); max-width: 380px; }
+
+.gf-note { margin: 0 0 18px; font-size: 14px; color: #3a3a38; border-radius: 14px; padding: 12px 16px; }
+
+/* Tablero de leads */
+
+.gf-board { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; align-items: flex-start; }
+.gf-col {
+  flex: 1 1 240px; min-width: 240px; background: var(--panel); border-radius: 22px; padding: 14px;
+  display: flex; flex-direction: column; gap: 10px; box-sizing: border-box;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+/* Mientras arrastran una tarjeta por arriba, la columna se marca para que se sepa donde cae. */
+.gf-col.is-over { background: #fff; box-shadow: inset 0 0 0 2px var(--ink); }
+.gf-col-h { display: flex; align-items: center; gap: 8px; padding: 4px 6px 6px; font-size: 14px; font-weight: 600; }
+.gf-col-h .n { font-size: 13px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.gf-lc {
+  display: block; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+  text-decoration: none; color: var(--ink); cursor: grab;
+}
+.gf-lc:hover { border-color: var(--ink); color: var(--ink); }
+.gf-lc:active { cursor: grabbing; }
+.gf-lc.is-dragging { opacity: 0.4; }
+.gf-lc .tag { font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 6px; background: var(--mist); color: #3a3a38; white-space: nowrap; }
+.gf-lc .meta { font-size: 12px; color: var(--muted); }
+.gf-lc .task { display: flex; align-items: center; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--mist); font-size: 12px; color: #3a3a38; }
+
+/* Carga: skeletons, spinner y barra de navegacion */
+
+/* El brillo que recorre el skeleton es un gradiente que se mueve con background-position.
+   Va de 200% a -200% para que entre por la derecha y salga por la izquierda sin cortes. */
+.gf-skel {
+  display: block;
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--line) 0%, var(--panel) 50%, var(--line) 100%);
+  background-size: 200% 100%;
+  animation: gf-shimmer 1.4s ease-in-out infinite;
+}
+.gf-card .gf-skel, .gf-table-wrap .gf-skel, .gf-col .gf-skel {
+  background: linear-gradient(90deg, var(--line) 0%, #fff 50%, var(--line) 100%);
+  background-size: 200% 100%;
+}
+@keyframes gf-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* Los componentes viejos todavia usan la clase loader (antes era un spinner rojo).
+   Adentro del panel la piso por un aro grafito, asi todos quedan iguales sin tocarlos. */
+.gf .loader,
+body:has(.gf) .loader {
+  width: 34px; height: 34px; aspect-ratio: 1; box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid var(--stone);
+  border-top-color: var(--ink);
+  clip-path: none;
+  animation: gf-spin 0.8s linear infinite;
+}
+.gf .loaderSmall,
+body:has(.gf) .loaderSmall {
+  width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid var(--stone); border-top-color: var(--ink);
+  clip-path: none;
+  animation: gf-spin 0.8s linear infinite;
+}
+@keyframes gf-spin { to { transform: rotate(360deg); } }
+
+.gf-progress {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 9999;
+  transform-origin: 0 50%; background: var(--ink); pointer-events: none;
+}
+
+/* Pantalla de carga completa: hoja oscura con la marca y una barra que va y viene */
+.gf-fs {
+  position: fixed; inset: 0; z-index: 99999;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  background: var(--ink); color: var(--mist);
+  font-family: var(--font-onest), system-ui, sans-serif;
+}
+.gf-fs-bar { width: 160px; height: 3px; border-radius: 3px; background: var(--ink-4); overflow: hidden; position: relative; }
+/* El tramo claro mide 40% del ancho y viaja de -40% a 100%, asi aparece y desaparece por los bordes. */
+.gf-fs-bar i { position: absolute; top: 0; bottom: 0; width: 40%; border-radius: 3px; background: var(--mist); animation: gf-sweep 1.1s var(--ease) infinite; }
+.gf-fs p { margin: 0; font-size: 14px; color: var(--fog); }
+@keyframes gf-sweep {
+  from { left: -40%; }
+  to { left: 100%; }
+}
+
+/* Entrada escalonada para listas que no usan framer-motion (por ejemplo filas de tabla).
+   Cada fila recibe --i con su indice y se retrasa 30ms por posicion. El tope en 12 es para
+   que una lista larga no tarde un segundo en terminar de aparecer. */
+.gf-rise { animation: gf-rise 0.45s var(--ease) both; animation-delay: calc(min(var(--i, 0), 12) * 30ms); }
+@keyframes gf-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf *, .gf-fs * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* Login: hoja oscura a un lado y formulario al otro */
+
+.gf-login { min-height: 100dvh; box-sizing: border-box; padding: 20px; display: flex; flex-wrap: wrap; gap: 20px; background: var(--mist); }
+.gf-login-sheet {
+  flex: 1 1 520px; min-height: 520px; background: var(--ink); color: var(--mist); border-radius: 32px;
+  padding: 48px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
+}
+.gf-login-sheet h1 { margin: 0; font-size: clamp(44px, 6vw, 84px); line-height: 0.95; font-weight: 600; letter-spacing: -0.03em; }
+.gf-login-form { flex: 1 1 420px; display: flex; align-items: center; justify-content: center; padding: 32px 16px; box-sizing: border-box; }
+.gf-field { display: flex; flex-direction: column; gap: 8px; }
+.gf-field label { font-size: 13px; font-weight: 500; color: #3a3a38; }
+.gf-input {
+  height: 52px; border: 1px solid var(--edge); background: #fff; border-radius: 14px; padding: 0 16px;
+  font: inherit; font-size: 15px; color: var(--ink); box-sizing: border-box; width: 100%;
+}
+.gf-input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.gf-input[aria-invalid="true"] { border-color: var(--bad); }
+.gf-field .err { font-size: 13px; color: var(--bad); }
+
+@media (max-width: 640px) {
+  .gf-login { padding: 12px; }
+  .gf-login-sheet { min-height: 300px; padding: 28px; border-radius: 24px; }
+}
+
+/* Editor de vehiculo sobre la ficha (components/admin/dashboard/vehicle).
+   La pantalla imita la publicacion del sitio y cada dato es un boton .gf-ed que abre su editor. */
+
+.gf-ve-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.gf-ve-help { margin: 0 0 18px; font-size: 14px; color: var(--muted); }
+.gf-ve-main { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr); gap: 32px; align-items: start; }
+
+.gf-ve-gallery { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gf-ve-photo { position: relative; aspect-ratio: 16 / 10; border-radius: 22px; overflow: hidden; background: var(--stone); }
+.gf-ve-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gf-ve-nophoto { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 0; font: inherit; color: var(--muted); background: var(--panel); }
+.gf-ve-nophoto.is-add { border: 2px dashed var(--fog); cursor: pointer; color: #3a3a38; }
+.gf-ve-nophoto.is-add:hover { border-color: var(--ink); background: #fff; }
+.gf-ve-nophoto strong { font-size: 16px; color: var(--ink); }
+.gf-ve-nophoto span:last-child { font-size: 13px; }
+.gf-ve-plus { width: 52px; height: 52px; border-radius: 50%; background: var(--ink); color: var(--mist); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.gf-ve-count { position: absolute; right: 14px; bottom: 14px; font-size: 12px; background: rgba(22, 22, 22, 0.7); color: #fff; padding: 3px 8px; border-radius: 6px; }
+.gf-ve-photobtn { position: absolute; left: 14px; bottom: 14px; }
+/* El overflow-x: auto recorta todo lo que sale de la caja, y el anillo de 2px de la miniatura elegida
+   quedaba cortado arriba y a la izquierda de la primera. Con 3px de padding el anillo entra adentro
+   de la caja, y el margen negativo de 3px la devuelve a su lugar, asi las miniaturas siguen alineadas
+   con el borde de la foto grande. */
+.gf-ve-thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 6px; margin: -3px -3px 0; }
+/* Toda la foto grande es un boton que abre el gestor de fotos. Va debajo de "Fotos" y del contador,
+   que siguen encima. Al pasar el mouse se oscurece un poco para que se note que se puede tocar. */
+.gf-ve-photo-open { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; z-index: 1; transition: background 0.2s ease; }
+.gf-ve-photo-open:hover { background: rgba(22, 22, 22, 0.12); }
+.gf-ve-photo-open:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; border-radius: inherit; }
+.gf-ve-photo .gf-ve-photobtn, .gf-ve-photo .gf-ve-count { z-index: 2; }
+.gf-ve-thumbs button { flex: none; width: 84px; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--stone); opacity: 0.6; }
+.gf-ve-thumbs button[aria-current="true"] { opacity: 1; box-shadow: 0 0 0 2px var(--ink); }
+.gf-ve-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.gf-ve-info { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.gf-ve .gf-ve-title { font-size: clamp(26px, 3vw, 38px); line-height: 1.08; font-weight: 600; letter-spacing: -0.025em; }
+.gf-ve .gf-ve-price { font-size: clamp(26px, 2.6vw, 34px); font-weight: 600; }
+.gf-ve-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gf-ve .gf-ve-spec { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border-radius: 16px; background: var(--panel); min-height: 68px; box-sizing: border-box; }
+.gf-ve-spec .lbl { font-size: 12px; color: var(--muted); }
+.gf-ve-spec .val { font-size: 16px; font-weight: 600; }
+.gf-ve-status { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; }
+.gf-ve-status.s-AVAILABLE { background: var(--ok-bg); color: var(--ok); }
+.gf-ve-status.s-RESERVED { background: var(--warn-bg); color: var(--warn); }
+.gf-ve-status.s-SOLD { background: var(--line); color: #3a3a38; }
+.gf-ve-status.s-OPORTUNIDAD { background: var(--info-bg); color: var(--info); }
+.gf-ve-status.s-show { background: var(--ink); color: var(--mist); }
+.gf-ve-status.s-hidden { background: var(--line); color: var(--muted); }
+
+.gf-ve-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-top: 28px; align-items: start; }
+.gf-ve .gf-card h2 { margin-bottom: 8px; }
+.gf-ve-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--line); font-size: 14px; }
+.gf-ve-row > span:first-child { color: var(--muted); flex: none; }
+.gf-ve-note { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.gf-linkbtn { border: 0; background: transparent; padding: 4px 0; font: inherit; font-size: 13px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Panel de equipamiento. Los botones son los .gf-chips de siempre, un poco mas bajos en escritorio
+   porque son mas de cuarenta. En pantallas tactiles quedan en 44px para poder tocarlos comodo. */
+.gf-eq.is-changed { box-shadow: inset 0 0 0 2px #f0dfa0; }
+.gf-eq-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.gf-ve .gf-eq-head h2 { margin: 0; }
+.gf-eq-count { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.gf-eq-search { position: relative; max-width: 420px; margin-bottom: 18px; }
+.gf-eq-search > svg { position: absolute; left: 14px; top: 14px; color: var(--muted); pointer-events: none; }
+.gf-eq-search .gf-input { height: 44px; padding: 0 44px 0 40px; font-size: 14px; }
+.gf-eq-search .gf-icon-btn { position: absolute; right: 6px; top: 6px; width: 32px; height: 32px; }
+.gf-eq-groups { display: flex; flex-direction: column; gap: 18px; }
+.gf-ve .gf-eq-title { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.gf-eq .gf-eq-extra { display: inline-flex; align-items: center; gap: 8px; }
+.gf-eq-copy { max-height: 260px; overflow-y: auto; margin-bottom: 18px; border-radius: 16px; background: #fff; padding: 6px; }
+.gf-eq-copy p { margin: 0; padding: 12px; font-size: 14px; color: var(--muted); }
+.gf-eq-copy button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.gf-eq-copy button:hover { background: var(--mist); }
+.gf-eq-copy button > span:last-child { flex: none; color: var(--muted); }
+@media (hover: hover) {
+  .gf-eq .gf-chips button { min-height: 38px; padding: 0 14px; }
+}
+.gf-ve .gf-ve-desc { font-size: 15px; line-height: 1.6; white-space: pre-line; text-align: left; width: 100%; }
+
+/* Dato editable. Lleva siempre un lapiz chico porque en el celular no hay hover que avise que
+   se puede tocar. El borde punteado aparece al pasar el mouse, y en un dato vacio queda fijo. */
+.gf-ed {
+  position: relative; display: block; width: 100%; text-align: left;
+  border: 0; background: transparent; font: inherit; color: inherit; padding: 0; margin: 0;
+  border-radius: 12px; cursor: pointer;
+  outline: 1.5px dashed transparent; outline-offset: 5px;
+}
+.gf-ed:hover { outline-color: var(--fog); }
+/* Cuando el editor salta a un dato y lo trae a la vista con scrollIntoView, este margen deja
+   lugar para la barra superior fija del celular (60px) y un poco de aire, asi el dato no queda tapado. */
+.gf-ed { scroll-margin-top: 84px; scroll-margin-bottom: 140px; }
+.gf-ed:focus-visible { outline: 2px solid var(--ink); }
+.gf-ed.is-active { outline: 2px solid var(--ink); }
+/* Lo cambiado y sin guardar se marca con un fondo amarillo suave. El box-shadow del mismo
+   color agranda el fondo 5px para afuera sin mover nada del layout. */
+.gf-ed.is-changed { background: #fbf3d6; box-shadow: 0 0 0 5px #fbf3d6; }
+.gf-ed-pen {
+  position: absolute; top: -10px; right: -10px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--mist); color: var(--ink); display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 2px rgba(22, 22, 22, 0.12);
+}
+.gf-ed.is-empty { outline: 1.5px dashed var(--fog); background: #fff; padding: 10px 12px; }
+.gf-ed.is-empty .gf-ed-pen { display: none; }
+.gf-ed-add { font-size: 14px; font-weight: 500; color: #3a3a38; }
+/* Asterisco de dato obligatorio, en la etiqueta de las filas y en el "+ Agregar" de los vacios. */
+.gf-req { color: var(--bad); font-weight: 600; margin-left: 3px; }
+.gf-ve-help .gf-req { margin-left: 0; }
+/* Obligatorio vacio despues de tocar Guardar: borde rojo lleno en vez del punteado y el mensaje
+   abajo del texto. El mensaje va en su propia linea con display block. */
+.gf-ed.is-error, .gf-ed.gf-ve-spec.is-error { outline: 1.5px solid var(--bad); background: #fdf1f0; }
+.gf-ed.is-error .gf-ed-add { color: var(--bad); }
+.gf-ed-err { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--bad); }
+.gf-ed.gf-ve-spec { outline-offset: 0; }
+.gf-ed.gf-ve-spec .gf-ed-pen { top: 8px; right: 8px; width: 22px; height: 22px; background: #fff; box-shadow: none; }
+.gf-ed.gf-ve-spec.is-empty { background: #fff; }
+.gf-ed-pill { width: auto; }
+.gf-ed-pill .gf-ed-pen { top: -8px; right: -8px; width: 20px; height: 20px; }
+/* En las filas de las tarjetas el valor va a la derecha y el lapiz al lado, no flotando arriba. */
+.gf-ed-inline { width: auto; max-width: 62%; text-align: right; display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px; outline-offset: 0; font-weight: 500; }
+.gf-ed-inline .gf-ed-pen { position: static; width: 22px; height: 22px; flex: none; box-shadow: none; }
+.gf-ed-inline.is-empty { padding: 6px 10px; }
+.gf-ve-ro.gf-ed-inline { font-weight: 500; text-align: right; }
+.gf-ve-ro.gf-ve-spec { display: flex; }
+
+/* Barra flotante de guardado, abajo al centro del contenido. El 128px es la mitad del rail
+   (256px), asi la barra queda centrada en la zona de la ficha y no en toda la ventana. */
+.gf-ve-bar {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(calc(-50% + 128px)); z-index: 45;
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 20px;
+  background: var(--ink); color: var(--mist); border-radius: 999px;
+  box-shadow: 0 12px 32px rgba(22, 22, 22, 0.28); max-width: calc(100vw - 32px); box-sizing: border-box;
+}
+/* En el alta la barra no lleva texto, asi que el relleno es parejo de los dos lados. */
+.gf-ve-bar.is-new { padding: 8px; gap: 8px; }
+.gf-ve-bar .gf-ve-ghost svg { flex: none; }
+.gf-ve-bar-txt { font-size: 14px; white-space: nowrap; margin-right: 4px; }
+.gf-ve-bar .mut2 { color: var(--fog); }
+.gf-ve-bar .gf-ve-ghost { background: transparent; color: var(--mist); border-color: var(--ink-5); }
+.gf-ve-bar .gf-ve-cta { background: var(--mist); border-color: var(--mist); color: var(--ink); font-weight: 600; }
+.gf-ve-bar .gf-ve-cta:disabled { opacity: 0.4; }
+/* Modal de salida con cambios sin guardar. Los tres botones van en fila y en el celular se apilan,
+   con Guardar y continuar arriba de todo porque es la opcion que no pierde nada. */
+/* 540px es lo justo para que los tres botones (unos 475px) entren en una fila con el padding de 24px. */
+.gf-leave { width: calc(100vw - 32px); max-width: 540px; border-radius: 20px; }
+.gf-leave-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.gf-leave-discard { color: var(--bad); }
+.gf-leave-discard:hover { border-color: var(--bad); }
+@media (max-width: 520px) {
+  .gf-leave-actions { flex-direction: column-reverse; }
+  .gf-leave-actions .gf-btn { width: 100%; justify-content: center; }
+}
+.gf-seg.dark { background: var(--ink-4); }
+.gf-seg.dark button { color: var(--silver); }
+.gf-seg.dark button[aria-pressed="true"] { background: var(--mist); color: var(--ink); font-weight: 500; }
+
+/* Popover de escritorio y piezas del editor de un dato */
+.gf-pop {
+  z-index: 70; width: 380px; max-width: calc(100vw - 32px); box-sizing: border-box;
+  background: #fff; border-radius: 20px; padding: 18px;
+  box-shadow: 0 2px 4px rgba(22, 22, 22, 0.06), 0 20px 48px rgba(22, 22, 22, 0.18);
+  font-family: var(--font-onest), system-ui, sans-serif; color: var(--ink);
+}
+.gf-round { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; background: var(--mist); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.gf-round:disabled { opacity: 0.35; cursor: default; }
+.gf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gf-chips button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--edge); background: #fff; font: inherit; font-size: 14px; color: #3a3a38; cursor: pointer; }
+.gf-chips button[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--mist); font-weight: 500; }
+.gf-big { font-size: 20px; font-weight: 600; flex: 1; min-width: 0; }
+.gf-numline { display: flex; align-items: baseline; gap: 8px; border-bottom: 2px solid var(--ink); padding-bottom: 4px; }
+.gf-numline input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 36px; font-weight: 600; color: var(--ink); outline: none; padding: 0; }
+.gf-numline span { font-size: 18px; color: var(--muted); }
+
+/* Hoja de abajo (celular) */
+.gf-sheet-bd { position: fixed; inset: 0; z-index: 70; background: rgba(22, 22, 22, 0.5); }
+.gf-sheet {
+  position: fixed; left: 0; right: 0; z-index: 71; background: #fff; border-radius: 24px 24px 0 0;
+  padding: 0 16px calc(18px + env(safe-area-inset-bottom)); box-sizing: border-box;
+  font-family: var(--font-onest), system-ui, sans-serif; color: var(--ink);
+  max-height: 85dvh; overflow-y: auto;
+}
+/* La manija es la unica zona desde donde se arrastra la hoja. 28px de alto para poder agarrarla con el dedo. */
+.gf-sheet-grip { display: flex; justify-content: center; align-items: center; height: 28px; touch-action: none; cursor: grab; }
+.gf-sheet-grip span { width: 40px; height: 5px; border-radius: 3px; background: var(--edge); }
+
+/* Gestor de fotos */
+.gf-photos {
+  position: fixed; z-index: 71; top: 32px; left: 0; right: 0; margin: 0 auto;
+  width: min(920px, calc(100vw - 48px)); max-height: calc(100dvh - 64px);
+  display: flex; flex-direction: column; background: #fff; border-radius: 24px; overflow: hidden;
+  box-shadow: 0 24px 64px rgba(22, 22, 22, 0.3); font-family: var(--font-onest), system-ui, sans-serif; color: var(--ink);
+}
+.gf-photos-h { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.gf-photos-body { padding: 16px 18px 22px; overflow-y: auto; }
+.gf-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.gf-ph { position: relative; border-radius: 14px; background: var(--stone); }
+.gf-ph.is-cover { grid-column: span 2; grid-row: span 2; }
+.gf-ph.is-over { box-shadow: 0 0 0 3px var(--ink); }
+.gf-ph.is-dragging { opacity: 0.4; }
+.gf-ph-in { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; cursor: grab; }
+.gf-ph.is-cover .gf-ph-in { aspect-ratio: auto; height: 100%; min-height: 220px; cursor: default; }
+.gf-ph-in img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gf-ph-badge { position: absolute; left: 8px; top: 8px; font-size: 11px; font-weight: 600; background: var(--ink); color: var(--mist); padding: 3px 8px; border-radius: 6px; }
+.gf-ph-progress { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.8); overflow: hidden; }
+.gf-ph-progress i { display: block; height: 100%; background: var(--ink); transition: width 0.2s ease; }
+.gf-ph-error { position: absolute; left: 8px; right: 8px; bottom: 8px; font-size: 12px; font-weight: 600; background: var(--bad); color: #fff; padding: 3px 8px; border-radius: 6px; text-align: center; }
+.gf-ph-tools { position: absolute; right: 6px; top: 6px; display: flex; gap: 4px; }
+.gf-ph-tools button { width: 30px; height: 30px; border-radius: 9px; border: 0; background: rgba(255, 255, 255, 0.94); color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.gf-ph-tools button:disabled { opacity: 0.4; cursor: default; }
+.gf-ph-tools button:hover:not(:disabled) { background: #fff; }
+
+/* Ayudas que dependen de si hay mouse o dedo y no del ancho, porque una tablet ancha igual es tactil. */
+.gf-only-touch { display: none !important; }
+@media (hover: none) {
+  .gf-only-touch { display: inline !important; }
+  .gf-btn.gf-only-touch { display: inline-flex !important; }
+  .gf-only-mouse { display: none !important; }
+}
+
+@media (max-width: 1023px) {
+  .gf-ve-bar { transform: translateX(-50%); }
+}
+@media (max-width: 860px) {
+  .gf-ve-main { grid-template-columns: 1fr; gap: 20px; }
+}
+@media (max-width: 767px) {
+  /* En el celular la foto va de borde a borde, como en la ficha publica. -16px compensa el padding de .gf-main. */
+  .gf-ve-photo { margin: 0 -16px; border-radius: 0; }
+  .gf-ve-bar { left: 12px; right: 12px; bottom: 12px; transform: none; max-width: none; padding-left: 14px; gap: 6px; }
+  .gf-ve-bar .gf-seg button { padding: 0 10px; }
+  .gf-hide-sm { display: none !important; }
+  .gf-ve-bar-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Sin texto a la izquierda, los dos botones del alta se reparten el ancho de la barra. */
+  .gf-ve-bar.is-new { padding: 8px; }
+  .gf-ve-bar.is-new .gf-btn { flex: 1; justify-content: center; }
+  .gf-photos { top: 0; width: 100vw; max-height: none; height: 100dvh; border-radius: 0; }
+  .gf-photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .gf-ph.is-cover { grid-column: span 3; grid-row: auto; }
+  .gf-ph.is-cover .gf-ph-in { aspect-ratio: 16 / 10; min-height: 0; height: auto; }
+  .gf-ph-tools { left: 4px; right: 4px; top: auto; bottom: 4px; justify-content: space-between; }
+  .gf-ph-tools button { width: 28px; height: 28px; }
+}

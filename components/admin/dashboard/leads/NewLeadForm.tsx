@@ -1,5 +1,7 @@
 "use client";
 
+import { readJson } from "@/lib/read-json";
+import { SectionSkeleton } from "@/components/admin/grafito/ui";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -87,7 +89,7 @@ const NewLeadForm = ({
       const employeesFetch = await fetch("/api/employees", {
         method: "GET",
         cache: "no-store",
-      }).then((response) => response.json());
+      }).then(readJson);
       console.log(employeesFetch);
       setEmployees(employeesFetch.employees);
     } catch (error) { }
@@ -98,7 +100,7 @@ const NewLeadForm = ({
       const branchesFetch = await fetch("/api/branches", {
         method: "GET",
         cache: "no-store",
-      }).then((response) => response.json());
+      }).then(readJson);
       setBranches(branchesFetch.branches);
     } catch (error) { }
   }
@@ -115,7 +117,7 @@ const NewLeadForm = ({
       const leadCreated = await fetch("/api/leads", {
         method: "POST",
         body: JSON.stringify(values),
-      }).then((response) => response.json());
+      }).then(readJson);
       handleClick();
       console.log(leadCreated);
       onSaveNewLeadData(leadCreated.newLead);
@@ -141,12 +143,7 @@ const NewLeadForm = ({
     <>
       {loading && (
         <>
-          <div
-            className="flex items-center justify-center w-full overflow-y-hidden bg-white dark:bg-background"
-            style={{ zIndex: "99999999", height: "50vh" }}
-          >
-            <div className=" loader"></div>
-          </div>
+          <SectionSkeleton />
         </>
       )}
 

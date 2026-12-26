@@ -1,28 +1,23 @@
 import React from "react";
 import LeadInfoForm from "@/components/admin/dashboard/leads/LeadDetails";
 import { Metadata } from "next";
-import { Separator } from "@/components/ui/separator";
+import { PageHeader } from "@/components/admin/grafito/ui";
+
 export const metadata: Metadata = {
-  title: "Gestionar lead | Panel de administración",
-  description:
-    "Telovendo, concesionario de automoviles, Santa Fe, Argentina.",
+  title: "Ficha del lead",
 };
 
-const CreateLeadPage = () => {
+// La ficha en si (datos, tareas, vehiculos y presupuestos) sigue siendo LeadDetails.
+// Aca solo va el encabezado con la ruta para volver a Leads.
+const LeadPage = () => {
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-medium ">Gestionar lead</h2>
-      </div>
-      <Separator className="mt-4 mb-5 md:mt-4 md:mb-4"></Separator>
-      <div>
-        <div className="">
-          {/* chart with branches data */}
-          <LeadInfoForm />
-        </div>
+      <PageHeader crumbs={[{ label: "Leads", href: "/admin/dashboard/leads" }, { label: "Ficha" }]} title="Ficha del lead" />
+      <div className="gf-card">
+        <LeadInfoForm />
       </div>
     </>
   );
 };
 
-export default CreateLeadPage;
+export default LeadPage;

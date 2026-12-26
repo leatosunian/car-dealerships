@@ -1,7 +1,10 @@
 "use client";
+import { readJson } from "@/lib/read-json";
+import { PageHeader, TableSkeleton } from "@/components/admin/grafito/ui";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@radix-ui/react-select";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { IoMdAdd } from "react-icons/io";
 import {
   Dialog,
@@ -40,6 +43,10 @@ const BranchesPage = () => {
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
   const [openCreateDialog, setOpenCreateDialog] = useState<boolean>(false);
+  // Esta pagina es de cliente y no puede exportar metadata, asi que el titulo de la pestaña se pone a mano.
+  useEffect(() => {
+    document.title = "Sucursales | Panel Ribera";
+  }, []);
 
   // ADD NEW BRANCH FUNCTION
   async function onSubmit(values: any) {
@@ -49,7 +56,7 @@ const BranchesPage = () => {
       const newBranch = await fetch("/api/branches", {
         method: "POST",
         body: JSON.stringify(values),
-      }).then((response) => response.json());
+      }).then(readJson);
       setLoading(false);
       toast({ description: "¡Nueva sucursal creada!", variant: "default" });
     } catch (error) {
@@ -164,27 +171,22 @@ const BranchesPage = () => {
           </Form>
         </DialogContent>
       </Dialog>
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-medium ">Mis sucursales</h2>
-        {/* create branch modal */}
-        <Button onClick={() => setOpenCreateDialog(true)} variant="outline" className="p-2 w-fit h-fit">
-          <IoMdAdd size={20} className="w-fit h-fit" />
-        </Button>
-
-        {/* create branch modal */}
-      </div>
-      <Separator className="my-4" />
+      <PageHeader
+        eyebrow="Solo lo ven los administradores"
+        title="Sucursales"
+        actions={
+          <button type="button" className="gf-btn dark" onClick={() => setOpenCreateDialog(true)}>
+            <Plus size={16} aria-hidden="true" />
+            Nueva sucursal
+          </button>
+        }
+      />
       <div>
-        <div className="grid gap-0 ">
+        <div className="grid gap-0 gf-card">
           {/* chart with branches data */}
           {loading && (
             <>
-              <div
-                className="flex items-center justify-center w-full overflow-y-hidden bg-white dark:bg-background"
-                style={{ zIndex: "99999999", height: "50vh" }}
-              >
-                <div className=" loader"></div>
-              </div>
+              <TableSkeleton rows={4} cols={5} />
             </>
           )}
           {!loading && <BranchesChart />}

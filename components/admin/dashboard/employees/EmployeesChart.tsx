@@ -1,4 +1,6 @@
 "use client";
+import { readJson } from "@/lib/read-json";
+import { TableSkeleton } from "@/components/admin/grafito/ui";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Table,
@@ -96,7 +98,7 @@ const EmployeesChart = ({ onCreated, employeesFetch }: props) => {
       const edited = await fetch("/api/employees", {
         method: "PUT",
         body: JSON.stringify(values),
-      }).then((response) => response.json());
+      }).then(readJson);
       console.log(edited);
       onCreated();
       setOpenEditDialog(false);
@@ -127,7 +129,7 @@ const EmployeesChart = ({ onCreated, employeesFetch }: props) => {
       await fetch("/api/employees", {
         method: "DELETE",
         body: JSON.stringify(employeeToEdit?._id),
-      });
+      }).then(readJson);
       toast({ description: "¡Empleado eliminado!", variant: "default" });
       onCreated();
       setLoading(false);
@@ -153,12 +155,7 @@ const EmployeesChart = ({ onCreated, employeesFetch }: props) => {
     <>
       {loading && (
         <>
-          <div
-            className="flex items-center justify-center w-full overflow-y-hidden bg-white dark:bg-background"
-            style={{ zIndex: "99999999", height: "50vh" }}
-          >
-            <div className=" loader"></div>
-          </div>
+          <TableSkeleton rows={6} cols={5} />
         </>
       )}
 

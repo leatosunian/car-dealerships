@@ -1,4 +1,5 @@
 "use client";
+import { readJson } from "@/lib/read-json";
 import React, { useEffect, useRef, useState } from "react";
 import styles from "@/app/css-modules/budget/budget.module.css";
 import logo from "@/public/logomuestrablackletras.png";
@@ -19,6 +20,7 @@ import { useSession } from "next-auth/react";
 import { FiDownload } from "react-icons/fi";
 import dayjs from "dayjs";
 import { useToast } from "@/hooks/use-toast";
+import { FUELS, GEARBOXES, labelOf, typeLabel } from "@/lib/vehicle/options";
 
 interface props {
   intInVehicle: ICar | undefined;
@@ -138,7 +140,7 @@ const Budget = ({
           const savedBudget = await fetch("/api/budgets", {
             method: "POST",
             body: JSON.stringify(dataToSave),
-          }).then((response) => response.json());
+          }).then(readJson);
           console.log('savedBudget', savedBudget);
           toast({ description: "¡Presupuesto creado!", variant: "default" });
           setLoading(false);
@@ -332,17 +334,7 @@ const Budget = ({
                         Tipo de vehículo
                       </span>
                       <span className="text-xs text-gray-400">
-                        {intInVehicle?.type === "HATCHBACK" && "Hatchback"}
-                        {intInVehicle?.type === "SEDAN" && "Sedán"}
-                        {intInVehicle?.type === "CABRIO" && "Descapotable"}
-                        {intInVehicle?.type === "WAGON" && "Rural"}
-                        {intInVehicle?.type === "COUPE" && "Coupé"}
-                        {intInVehicle?.type === "PICKUP" && "Pickup"}
-                        {intInVehicle?.type === "UTILITARY" && "Utilitario"}
-                        {intInVehicle?.type === "SUV" && "SUV"}
-                        {intInVehicle?.type === "VAN" && "Van"}
-                        {intInVehicle?.type === "CONVERTIBLE" && "Convertible"}
-                        {(!intInVehicle?.type) && "No especificado."}
+                        {typeLabel(intInVehicle?.type) || "No especificado."}
                       </span>
                     </div>
 
@@ -365,19 +357,14 @@ const Budget = ({
                     <div className="flex flex-col w-1/2 text-black">
                       <span className="text-xs font-semibold ">Combustible</span>
                       <span className="text-xs text-gray-400 ">
-                        {intInVehicle?.gas === "DIESEL" && "Diésel"}
-                        {intInVehicle?.gas === "GNC" && "GNC"}
-                        {intInVehicle?.gas === "NAFTA" && "Nafta"}
-                        {(!intInVehicle?.gas) && "No especificado."}
+                        {labelOf(FUELS, intInVehicle?.gas) || "No especificado."}
                       </span>
                     </div>
 
                     <div className="flex flex-col w-1/2 text-black">
                       <span className="text-xs font-semibold ">Transmisión</span>
                       <span className="text-xs text-gray-400">
-                        {intInVehicle?.gearbox === "AUTOMATIC" && "Automática"}
-                        {intInVehicle?.gearbox === "MANUAL" && "Manual"}
-                        {(!intInVehicle?.gearbox) && "No especificado."}
+                        {labelOf(GEARBOXES, intInVehicle?.gearbox) || "No especificado."}
                       </span>
                     </div>
                   </div>

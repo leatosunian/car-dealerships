@@ -1,4 +1,5 @@
 "use client";
+import { readJson } from "@/lib/read-json";
 import { IBudget } from "@/app/models/budget";
 import { IBonif } from "@/app/models/budgetbonif";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ const LeadBudgetsList = ({ budgets, leadID }: props) => {
     const budgetFetch = await fetch(`/api/budgets/${budget._id}`, {
       method: "GET",
       cache: "no-cache",
-    }).then((response) => response.json());
+    }).then(readJson);
     console.log(budgetFetch);
     setBudget(budgetFetch.budget);
     setBudgetBonifs(budgetFetch.budgetBonifs);

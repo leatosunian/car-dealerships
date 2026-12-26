@@ -1,5 +1,7 @@
 "use client";
 
+import { readJson } from "@/lib/read-json";
+import { SectionSkeleton } from "@/components/admin/grafito/ui";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -55,6 +57,7 @@ import {
 } from "@/components/ui/popover";
 import { Camera, Check, ChevronsUpDown } from "lucide-react";
 import { carBrands } from "@/app/utils/carBrands";
+import { typeOptions } from "@/lib/vehicle/options";
 import { cn } from "@/lib/utils";
 import { IAdmin } from "@/app/models/admin";
 import { useToast } from "@/hooks/use-toast";
@@ -158,7 +161,7 @@ const NewLeadForm = ({ onChangeFormStep, createdLeadData }: props) => {
       const vehicle = await fetch("/api/leads/vehicles", {
         method: "POST",
         body: formData,
-      }).then((response) => response.json());
+      }).then(readJson);
       console.log(vehicle);
 
       toast({ description: "Vehículos añadidos", variant: "default" });
@@ -212,12 +215,7 @@ const NewLeadForm = ({ onChangeFormStep, createdLeadData }: props) => {
     <>
       {loading && (
         <>
-          <div
-            className="flex items-center justify-center w-full overflow-y-hidden bg-white dark:bg-background"
-            style={{ zIndex: "99999999", height: "50vh" }}
-          >
-            <div className=" loader"></div>
-          </div>
+          <SectionSkeleton />
         </>
       )}
       {!loading && (
@@ -516,16 +514,9 @@ const NewLeadForm = ({ onChangeFormStep, createdLeadData }: props) => {
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
-                                <SelectItem value="HATCHBACK">Hatchback</SelectItem>
-                                <SelectItem value="SEDAN">Sedán</SelectItem>
-                                <SelectItem value="CABRIO">Descapotable</SelectItem>
-                                <SelectItem value="WAGON">Rural</SelectItem>
-                                <SelectItem value="COUPE">Coupé</SelectItem>
-                                <SelectItem value="PICKUP">Pickup</SelectItem>
-                                <SelectItem value="UTILITARY">Utilitario</SelectItem>
-                                <SelectItem value="SUV">SUV</SelectItem>
-                                <SelectItem value="VAN">Van</SelectItem>
-                                <SelectItem value="CONVERTIBLE">Convertible</SelectItem>
+                                {typeOptions(field.value).map((o) => (
+                                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                                ))}
                               </SelectContent>
                             </Select>
                             <FormMessage />

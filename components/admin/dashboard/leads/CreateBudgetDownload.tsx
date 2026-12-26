@@ -20,6 +20,7 @@ import { IBonif } from "@/app/models/budgetbonif";
 import { IBudget } from "@/app/models/budget";
 import { format } from "date-fns";
 import dayjs from "dayjs";
+import { FUELS, GEARBOXES, labelOf, typeLabel } from "@/lib/vehicle/options";
 
 interface props {
   budget: IBudget | undefined;
@@ -221,18 +222,7 @@ const CreateBudgetDownload = ({ budget, budgetBonifs }: props) => {
                         Tipo de vehículo
                       </span>
                       <span className="text-xs text-gray-400">
-                        {budget?.vehicleType === "CAR" && "Automóvil"}
-                        {budget?.vehicleType === "BIKE" && "Motocicleta"}
-                        {budget?.vehicleType === "PICKUP" && "Pickup"}
-                        {budget?.vehicleType === "UTILITARY" && "Utilitario"}
-                        {budget?.vehicleType === "SUV" && "SUV"}
-                        {budget?.vehicleType === "VAN" && "Van"}
-                        {budget?.vehicleType === "COUPE" && "Coupe"}
-                        {budget?.vehicleType === "HATCHBACK" && "Hatchback"}
-                        {budget?.vehicleType === "CONVERTIBLE" && "Convertible"}
-                        {budget?.vehicleType === "QUAD" && "Cuatriciclo"}
-                        {budget?.vehicleType === "UTV" && "UTV"}
-                        {!budget?.vehicleType && "No especificado."}
+                        {typeLabel(budget?.vehicleType) || "No especificado."}
                       </span>
                     </div>
                     <div className="flex flex-col w-1/2 text-black ">
@@ -254,18 +244,13 @@ const CreateBudgetDownload = ({ budget, budgetBonifs }: props) => {
                     <div className="flex flex-col w-1/2 text-black">
                       <span className="text-xs font-semibold ">Combustible</span>
                       <span className="text-xs text-gray-400 ">
-                        {budget?.vehicleGas === "DIESEL" && "Diésel"}
-                        {budget?.vehicleGas === "GNC" && "GNC"}
-                        {budget?.vehicleGas === "NAFTA" && "Nafta"}
-                        {!budget?.vehicleGas && "No especificado."}
+                        {labelOf(FUELS, budget?.vehicleGas) || "No especificado."}
                       </span>
                     </div>
                     <div className="flex flex-col w-1/2 text-black">
                       <span className="text-xs font-semibold ">Transmisión</span>
                       <span className="text-xs text-gray-400">
-                        {budget?.vehicleGearbox === "AUTOMATIC" && "Automática"}
-                        {budget?.vehicleGearbox === "MANUAL" && "Manual"}
-                        {!budget?.vehicleGearbox && "No especificado."}
+                        {labelOf(GEARBOXES, budget?.vehicleGearbox) || "No especificado."}
                       </span>
                     </div>
                   </div>

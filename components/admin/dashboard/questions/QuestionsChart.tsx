@@ -1,4 +1,6 @@
 "use client";
+import { readJson } from "@/lib/read-json";
+import { TableSkeleton } from "@/components/admin/grafito/ui";
 import React, { useEffect, useState } from "react";
 import {
   Table,
@@ -78,7 +80,7 @@ const QuestionsChart = () => {
       const employeesFetch = await fetch("/api/employees", {
         method: "GET",
         cache: "no-store",
-      }).then((response) => response.json());
+      }).then(readJson);
       setEmployees(employeesFetch.employees);
       setLoading(false);
     } catch (error) { }
@@ -205,26 +207,26 @@ const QuestionsChart = () => {
           method: "PUT",
           body: JSON.stringify(answerBody),
         }
-      ).then((response) => response.json());
+      ).then(readJson);
 
       const newLeadFetch = await fetch("/api/leads", {
         method: "POST",
         body: JSON.stringify(newLeadBody),
-      }).then((response) => response.json());
+      }).then(readJson);
       console.log(newLeadFetch);
       newLeadVehiclesBody.leadID = newLeadFetch.newLead._id;
 
       await fetch("/api/leads/vehicles/pagelead", {
         method: "POST",
         body: JSON.stringify(newLeadVehiclesBody),
-      }).then((response) => response.json());
+      }).then(readJson);
 
       if (wasContactedWP === true) {
         taskData.leadID = newLeadFetch.newLead._id;
         const createTaskFetch = await fetch("/api/tasks/message", {
           method: "POST",
           body: JSON.stringify(taskData),
-        }).then((response) => response.json());
+        }).then(readJson);
       }
 
       router.push("/admin/dashboard/leads/" + newLeadFetch.newLead._id);
@@ -244,7 +246,7 @@ const QuestionsChart = () => {
           method: "PUT",
           body: JSON.stringify(questionData),
         }
-      ).then((response) => response.json());
+      ).then(readJson);
       console.log(asignQuestionFetch);
 
       toast({
@@ -310,12 +312,7 @@ const QuestionsChart = () => {
     <>
       {loading && (
         <>
-          <div
-            className="flex items-center justify-center w-full overflow-y-hidden bg-white dark:bg-background"
-            style={{ zIndex: "99999999", height: "50vh" }}
-          >
-            <div className=" loader"></div>
-          </div>
+          <TableSkeleton rows={6} cols={5} />
         </>
       )}
 
@@ -515,7 +512,8 @@ const QuestionsChart = () => {
                         {question.vehicleInfo}
                       </TableCell>
                       <TableCell className="text-xs font-medium w-fit">
-                        {Number(question.vehicleKm).toLocaleString()} km
+                        {/* Las consultas del formulario de contacto traen un guion en vez de un numero. */}
+                        {Number.isNaN(Number(question.vehicleKm)) ? question.vehicleKm : `${Number(question.vehicleKm).toLocaleString("es-AR")} km`}
                       </TableCell>
                       <TableCell className="text-xs font-medium w-fit">
                         {question.vehicleYear}

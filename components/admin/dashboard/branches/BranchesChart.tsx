@@ -1,4 +1,6 @@
 "use client";
+import { readJson } from "@/lib/read-json";
+import { TableSkeleton } from "@/components/admin/grafito/ui";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Table,
@@ -72,7 +74,7 @@ const BranchesChart = () => {
       const branchesFetch = await fetch("/api/branches", {
         method: "GET",
         cache: "no-store",
-      }).then((response) => response.json());
+      }).then(readJson);
       setBranches(branchesFetch.branches);
       setLoading(false);
     } catch (error) {}
@@ -85,7 +87,7 @@ const BranchesChart = () => {
       await fetch("/api/branches", {
         method: "DELETE",
         body: JSON.stringify(branchToDelete?._id),
-      });
+      }).then(readJson);
       toast({ description: "Sucursal eliminada", variant: "default" });
       getBranches();
     } catch (error) {
@@ -106,7 +108,7 @@ const BranchesChart = () => {
       await fetch("/api/branches", {
         method: "PUT",
         body: JSON.stringify(values),
-      }).then((response) => response.json());
+      }).then(readJson);
       getBranches();
       setOpenEditDialog(false);
       setLoading(false);
@@ -134,12 +136,7 @@ const BranchesChart = () => {
     <>
       {loading && (
         <>
-          <div
-            className="flex items-center justify-center w-full overflow-y-hidden bg-white dark:bg-background"
-            style={{ zIndex: "99999999", height: "50vh" }}
-          >
-            <div className=" loader"></div>
-          </div>
+          <TableSkeleton rows={6} cols={5} />
         </>
       )}
 

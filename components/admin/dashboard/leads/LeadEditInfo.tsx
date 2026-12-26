@@ -1,5 +1,8 @@
 "use client";
 
+import { readJson } from "@/lib/read-json";
+import { typeOptions } from "@/lib/vehicle/options";
+import { SectionSkeleton } from "@/components/admin/grafito/ui";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -154,7 +157,7 @@ const LeadEditForm = () => {
       const editedLead = await fetch("/api/leads/" + params.uuid, {
         method: "PUT",
         body: JSON.stringify(values),
-      }).then((response) => response.json());
+      }).then(readJson);
       toast({
         description: "¡Cambios guardados correctamente!",
         variant: "default",
@@ -178,7 +181,7 @@ const LeadEditForm = () => {
       const editedLead = await fetch("/api/leads/vehicles/" + params.uuid, {
         method: "PUT",
         body: formData,
-      }).then((response) => response.json());
+      }).then(readJson);
       console.log('uploadfile', editedLead);
       //toast({
       //  description: "¡Cambios guardados correctamente!",
@@ -228,12 +231,12 @@ const LeadEditForm = () => {
       await fetch("/api/leads/" + params.uuid, {
         method: "PUT",
         body: JSON.stringify(leadBody),
-      }).then((response) => response.json());
+      }).then(readJson);
 
       await fetch("/api/leads/vehicles", {
         method: "PUT",
         body: JSON.stringify(values),
-      }).then((response) => response.json());
+      }).then(readJson);
 
       toast({
         description: "¡Cambios guardados correctamente!",
@@ -288,7 +291,7 @@ const LeadEditForm = () => {
       const vehicle = await fetch("/api/leads/vehicles", {
         method: "POST",
         body: formData,
-      }).then((response) => response.json());
+      }).then(readJson);
       console.log(vehicle);
 
       toast({ description: "Vehículos añadidos", variant: "default" });
@@ -323,7 +326,7 @@ const LeadEditForm = () => {
       const employeesFetch = await fetch("/api/employees", {
         method: "GET",
         cache: "no-store",
-      }).then((response) => response.json());
+      }).then(readJson);
       setEmployees(employeesFetch.employees);
     } catch (error) { }
   }
@@ -333,7 +336,7 @@ const LeadEditForm = () => {
       const branchesFetch = await fetch("/api/branches", {
         method: "GET",
         cache: "no-store",
-      }).then((response) => response.json());
+      }).then(readJson);
       setBranches(branchesFetch.branches);
     } catch (error) { }
   }
@@ -392,12 +395,7 @@ const LeadEditForm = () => {
     <>
       {loading && (
         <>
-          <div
-            className="flex items-center justify-center w-full overflow-y-hidden bg-white dark:bg-background"
-            style={{ zIndex: "99999999", height: "50vh" }}
-          >
-            <div className=" loader"></div>
-          </div>
+          <SectionSkeleton />
         </>
       )}
       {!loading && (
@@ -672,12 +670,7 @@ const LeadEditForm = () => {
 
                   {loadingSearch && (
                     <>
-                      <div
-                        className="flex items-center justify-center w-full overflow-y-hidden bg-white dark:bg-background"
-                        style={{ zIndex: "99999999", height: "20vh" }}
-                      >
-                        <div className=" loader"></div>
-                      </div>
+                      <SectionSkeleton />
                     </>
                   )}
                   {!loadingSearch && (
@@ -984,14 +977,9 @@ const LeadEditForm = () => {
                                   </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                  <SelectItem value="CAR">Automóvil</SelectItem>
-                                  <SelectItem value="BIKE">
-                                    Motocicleta
-                                  </SelectItem>
-                                  <SelectItem value="QUAD">
-                                    Cuatriciclo
-                                  </SelectItem>
-                                  <SelectItem value="UTV">UTV</SelectItem>
+                                  {typeOptions(field.value).map((o) => (
+                                    <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                                  ))}
                                 </SelectContent>
                               </Select>
                               <FormMessage />

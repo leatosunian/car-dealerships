@@ -1,4 +1,6 @@
 "use client";
+import { readJson } from "@/lib/read-json";
+import { SectionSkeleton } from "@/components/admin/grafito/ui";
 import { MdLocalPhone, MdPendingActions } from "react-icons/md";
 import noimage from "@/public/noimage.jpg";
 import { useEffect, useRef, useState } from "react";
@@ -219,7 +221,7 @@ const LeadDetails = () => {
       const response = await fetch("/api/tasks", {
         method: "POST",
         body: JSON.stringify(values),
-      }).then((response) => response.json());
+      }).then(readJson);
       console.log(response);
       if ((response.msg = "TASK_CREATED")) {
         toast({ description: "¡Tarea creada!", variant: "default" });
@@ -246,7 +248,7 @@ const LeadDetails = () => {
           method: "PUT",
           body: JSON.stringify(values),
         }
-      ).then((response) => response.json());
+      ).then(readJson);
       getTasks();
 
       toast({ description: "¡Tarea editada!", variant: "default" });
@@ -272,7 +274,7 @@ const LeadDetails = () => {
           method: "PUT",
           body: JSON.stringify(values),
         }
-      ).then((response) => response.json());
+      ).then(readJson);
       getTasks();
       toast({ description: "¡Tarea completada!", variant: "default" });
     } catch (error) {
@@ -300,7 +302,7 @@ const LeadDetails = () => {
     try {
       const deletedLead = await fetch("/api/leads/" + lead?._id, {
         method: "DELETE",
-      }).then((response) => response.json());
+      }).then(readJson);
       if (deletedLead.msg === "LEAD_DELETED") {
         toast({ description: "¡Lead eliminado!", variant: "default" });
       }
@@ -321,7 +323,7 @@ const LeadDetails = () => {
         {
           method: "DELETE",
         }
-      ).then((response) => response.json());
+      ).then(readJson);
       getTasks();
       toast({ description: "¡Tarea eliminada!", variant: "default" });
     } catch (error) {
@@ -337,7 +339,7 @@ const LeadDetails = () => {
       await fetch("/api/leads/" + lead?._id, {
         method: "PUT",
         body: JSON.stringify(body),
-      }).then((response) => response.json());
+      }).then(readJson);
       getLead();
       getTasks();
       toast({ description: "¡Estado actualizado!", variant: "default" });
@@ -358,7 +360,7 @@ const LeadDetails = () => {
       await fetch("/api/leads/" + lead?._id, {
         method: "PUT",
         body: JSON.stringify(body),
-      }).then((response) => response.json());
+      }).then(readJson);
       toast({ description: "¡Observaciones guardadas!", variant: "default" });
     } catch (error) {
       // error alert
@@ -402,12 +404,7 @@ const LeadDetails = () => {
     <>
       {loading && (
         <>
-          <div
-            className="flex items-center justify-center w-full overflow-y-hidden bg-white dark:bg-background"
-            style={{ zIndex: "99999999", height: "67vh" }}
-          >
-            <div className=" loader"></div>
-          </div>
+          <SectionSkeleton />
         </>
       )}
       {!loading && (
