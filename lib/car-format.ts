@@ -21,6 +21,12 @@ export type PublicCar = {
   status: string;
   img: string;
   createdAt: number;
+  color: string;
+  version: string;
+  // Condiciones de venta. Cambian los textos y los botones de la ficha.
+  acceptsTradeIn: boolean;
+  financing: boolean;
+  downPaymentLabel: string;
 };
 
 export function formatPrice(price: number, currency: string) {

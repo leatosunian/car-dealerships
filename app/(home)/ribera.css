@@ -16,6 +16,23 @@
   --ash: #8a8a85;
   --paper: #f5f5f2;
   --ok: #7fcb8f;
+  /* Acento de la marca, paleta Señal (amarillo vial). Para probar otra paleta alcanza con cambiar estos valores.
+     --acc es el color pleno y siempre lleva texto --acc-ink encima (10,8 a 1). Sobre papel no se usa como texto
+     porque no se lee (1,5 a 1): para eso esta --acc-text, la version oscura (5,6 a 1).
+     --mk-water pinta la linea de orilla y el reflejo del logo (Mark). Va la version oscura porque el cuadrado
+     del logo es papel; --mk-ro es la opacidad del reflejo, mas alta que en blanco y negro para que el color se note. */
+  --acc: #f2c230;
+  --acc-hover: #f7d055;
+  --acc-ink: #161616;
+  --acc-text: #7a5e00;
+  /* El mismo amarillo con transparencia, para detalles que no tienen que gritar.
+     Son los valores de --acc (242, 194, 48) con alfa: 12% para fondos de iconos, 35% para bordes y aros,
+     55% para el resaltador de palabras. Si se cambia la paleta, hay que cambiar estos tres tambien. */
+  --acc-a12: rgba(242, 194, 48, 0.12);
+  --acc-a35: rgba(242, 194, 48, 0.35);
+  --acc-a55: rgba(242, 194, 48, 0.55);
+  --mk-water: var(--acc-text);
+  --mk-ro: 0.9;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --t: color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, opacity 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease, transform 0.25s var(--ease);
   background: var(--mist);
@@ -26,11 +43,58 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Escala segun el alto de la pantalla, solo en desktop.
+   Todo el sitio esta medido en px pensando en una ventana de unos 900px de alto. En notebooks chicas
+   (1366x768, o 1440x900 con la barra del navegador y la de tareas) quedan 600 o 700px utiles y el hero
+   se cortaba: el buscador quedaba abajo del borde y habia que scrollear para verlo.
+   En vez de reescribir los cientos de medidas en px, se achica todo junto con zoom, que escala tamaños,
+   margenes y textos por igual y mantiene las proporciones del diseño.
+
+   La cuenta es alto de la ventana dividido 900, con piso de 0.7 y techo de 1. Por ejemplo una ventana
+   de 682px de alto da 0.76, una de 768 da 0.85 y de 900 para arriba queda en 1, o sea sin cambios.
+   El piso es para que en ventanas bajisimas el texto no quede ilegible: ahi se scrollea y listo.
+   tan(atan2(a, b)) es el truco para dividir dos medidas y que quede un numero sin unidad, que es lo
+   que pide zoom: atan2 saca el angulo y tan lo vuelve a convertir en a dividido b. Los navegadores
+   que no lo entienden descartan la regla y el sitio se ve como siempre, sin escala.
+
+   --rb-z se registra como numero para que se calcule una sola vez en .rb y los hijos hereden el numero
+   ya resuelto. Lo usan las medidas que dependen de vh, porque con zoom 100vh tambien se achica: el hero
+   divide por --rb-z para seguir ocupando la pantalla (ver app/(home)/page.tsx). Fuera de desktop queda
+   en 1, asi que esas cuentas no cambian nada en el celular. */
+@property --rb-z {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+@media (min-width: 1024px) {
+  .rb {
+    --rb-z: clamp(0.7, tan(atan2(100vh, 900px)), 1);
+    zoom: var(--rb-z);
+  }
+  /* El min-h-screen del layout tambien se achica con el zoom; dividido vuelve a cubrir la ventana entera. */
+  .rb.min-h-screen { min-height: calc(100vh / var(--rb-z)); }
+  /* Menus desplegables. Radix (con Floating UI) mide el boton en px de pantalla y escribe la posicion
+     del menu en px de CSS; adentro del zoom esos px se dibujan mas chicos y el menu aparecia corrido
+     hacia arriba a la izquierda. Por ejemplo con zoom 0.76 un boton a 1232px del borde abria el menu
+     a 933. La capa .rb-portal lleva el zoom inverso, asi el zoom total ahi es 1 y la posicion da justa,
+     y despues el menu en si vuelve a tomar --rb-z para que se vea del mismo tamaño que el resto.
+     El ancho del boton y el alto disponible que pasa Radix tambien vienen en px de pantalla, por eso
+     van divididos por el zoom: sin eso el menu quedaba mas angosto que el boton. */
+  .rb .rb-portal { zoom: calc(1 / var(--rb-z)); }
+  .rb .rb-portal .rb-select-menu {
+    zoom: var(--rb-z);
+    min-width: calc(var(--radix-select-trigger-width) / var(--rb-z));
+    max-height: min(340px, calc(var(--radix-select-content-available-height) / var(--rb-z)));
+  }
+}
+
 .rb a { color: inherit; text-decoration: none; }
 /* Todo lo interactivo anima sus cambios de hover. Las reglas de cada componente usan el mismo var(--t). */
 .rb :is(a, button, input, select, textarea, label) { transition: var(--t); }
 .rb h1, .rb h2, .rb h3 { font-weight: 600; }
-.rb .mono { font-family: var(--font-plex-mono), ui-monospace, monospace; }
+/* Montos, contadores y horarios. Misma Onest que el resto (nada de fuente monoespaciada),
+   solo con numeros de ancho fijo para que un precio no cambie de ancho al mover un slider. */
+.rb .num { font-variant-numeric: tabular-nums; }
 .rb .mut { color: var(--muted); }
 
 .rb .sheet {
@@ -54,18 +118,7 @@
   white-space: nowrap;
 }
 
-/* Transición entre páginas (app/(home)/template.tsx). Solo "backwards": al terminar no deja
-   un transform puesto, que rompería los elementos sticky y fixed de la página. */
-.rb .page-enter { animation: rb-page-in 0.55s var(--ease) backwards; }
-.rb .page-enter > main > :first-child { animation: rb-sheet-in 0.7s var(--ease) backwards; }
-@keyframes rb-page-in {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes rb-sheet-in {
-  from { clip-path: inset(0 0 12% 0 round 40px); }
-  to { clip-path: inset(0 0 0 0 round 40px); }
-}
+/* La transición entre páginas y el resto de las animaciones de entrada viven en motion.css. */
 
 /* Foto del hero: el fondo negro de la imagen se funde con la hoja grafito */
 .rb .hero-photo {
@@ -105,6 +158,9 @@
 .rb .btn.dline:hover { border-color: var(--paper); }
 .rb .btn.dsoft { background: var(--ink-4); color: var(--paper); font-weight: 500; }
 .rb .btn.dsoft:hover { background: var(--ink-5); }
+/* Boton principal de cada pantalla, en el color de la marca. Va uno solo por pantalla: si aparece en todos lados pierde fuerza. */
+.rb .btn.acc { background: var(--acc); color: var(--acc-ink); }
+.rb .btn.acc:hover { background: var(--acc-hover); }
 .rb .btn.go { padding: 0 7px 0 24px; gap: 14px; }
 
 .rb .arrow {
@@ -120,8 +176,12 @@
   transition: var(--t);
 }
 .rb .arrow.inv,
-.rb .btn:not(.light):not(.line):not(.soft) .arrow { background: var(--paper); color: var(--ink); }
+.rb .btn:not(.light):not(.line):not(.soft):not(.acc) .arrow { background: var(--paper); color: var(--ink); }
 .rb .btn.light .arrow { background: var(--ink); color: var(--paper); }
+/* En el boton de color la flecha va invertida: circulo grafito con la flecha amarilla */
+.rb .btn.acc .arrow { background: var(--acc-ink); color: var(--acc); }
+/* Flecha suelta en amarillo, por ejemplo la de la tarjeta "Oportunidad de la semana" del hero */
+.rb .arrow.acc { background: var(--acc); color: var(--acc-ink); }
 /* .btn y .arrow fijan display: estas reglas devuelven el control a hidden / lg:hidden / lg:inline-flex */
 .rb .btn.hidden,
 .rb .arrow.hidden { display: none; }
@@ -130,6 +190,9 @@
   .rb .btn.lg\:inline-flex,
   .rb .arrow.lg\:inline-flex { display: inline-flex; }
 }
+/* Boton de WhatsApp del header de escritorio (SiteHeader). Al pasar el mouse el circulo del icono se
+   pone del color de la marca y se inclina un poco, como si el globito se moviera. */
+.rb .hdr-cta:hover .arrow { background: var(--acc); color: var(--acc-ink); transform: rotate(-10deg); }
 .rb .row-link { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .rb .row-link:hover .arrow { transform: translateX(3px); }
 
@@ -151,7 +214,8 @@
   transition: var(--t);
 }
 .rb .chip:hover { border-color: var(--ink); }
-.rb .chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+/* La opcion elegida (montos, plazos, filtros) va en amarillo, asi el color aparece cada vez que el cliente toca algo */
+.rb .chip.on { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); }
 .rb .dchip {
   height: 44px;
   padding: 0 18px;
@@ -169,7 +233,7 @@
 }
 .rb button.dchip { cursor: pointer; }
 .rb button.dchip:hover { border-color: var(--ash); color: var(--paper); }
-.rb .dchip.on { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+.rb .dchip.on { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); }
 
 /* Segmentado (radios en cápsula) */
 .rb .seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; }
@@ -318,24 +382,120 @@
 @media (min-width: 1024px) { .rb .panel { border-radius: 32px; } }
 .rb .glass {
   background: rgba(22, 22, 22, 0.58);
-  backdrop-filter: blur(16px);
+  /* El prefijado va primero a proposito: si va despues, el compilador de CSS (lightningcss) se queda
+     solo con el -webkit- y borra el normal, y Chrome ignora el -webkit-, asi que no habia blur. */
   -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border: 1px solid rgba(245, 245, 242, 0.1);
   color: var(--paper);
 }
-.rb .pill-tag {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: rgba(22, 22, 22, 0.55);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: var(--paper);
-  font-size: 12.5px;
+/* Insignias de datos del auto. Se usan con el componente Badge (components/site/Badge.tsx).
+   El tono y el tamaño van como data-tone y data-size en vez de clases, asi no chocan con .glass o .acc,
+   que ya existen para otras cosas.
+   Medidas: md mide 32px de alto con texto de 13px, sm mide 28px con 12.5px. */
+.rb .bdg {
   display: inline-flex;
   align-items: center;
+  flex: none;
   gap: 7px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
+.rb .bdg[data-size="sm"] { gap: 6px; height: 28px; padding: 0 11px; font-size: 12.5px; }
+/* Sobre superficie oscura: papel al 10%, que queda bien tanto sobre el vidrio como sobre --ink-2. */
+.rb .bdg[data-tone="dark"] { background: rgba(245, 245, 242, 0.1); color: var(--paper); }
+.rb .bdg[data-tone="light"] { background: var(--mist); color: var(--ink); }
+
+/* Insignias de estado (StatusBadge en Badge.tsx): icono mas texto, en dos formas.
+   La base es la pastilla del panel de la ficha: papel al 10% sobre --ink-2, texto claro. Los colores
+   van en variables asi cada estado y la pestaña solo cambian lo que necesitan. */
+.rb .sbdg {
+  --sb: rgba(245, 245, 242, 0.1);
+  --sb-ink: var(--paper);
+  --sb-icon: var(--ok);
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  background: var(--sb);
+  color: var(--sb-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.rb .sbdg svg { flex: none; color: var(--sb-icon); }
+.rb .sbdg[data-k="0km"] { --sb-icon: var(--acc); }
+.rb .sbdg[data-k="reservado"] { --sb-ink: var(--silver); --sb-icon: var(--ash); }
+/* La oportunidad es la unica que tiene que saltar a la vista, por eso va en amarillo con --acc-ink,
+   que es el texto que contrasta con --acc. */
+.rb .sbdg[data-k="oport"] { --sb: var(--acc); --sb-ink: var(--acc-ink); --sb-icon: var(--acc-ink); }
+
+/* Pestaña de arriba de la foto: pegada a la esquina de arriba a la izquierda, con la esquina de abajo
+   a la derecha redonda y dos curvas invertidas que la unen con los bordes de la foto. Vidrio oscuro
+   con blur, asi se lee igual sobre un cielo blanco o un interior negro.
+
+   La forma se hace con una mascara sobre un solo elemento y no con pseudo elementos pintados, porque
+   un hijo de un elemento con backdrop-filter no ve la foto de atras, solo al padre, asi que las curvas
+   quedaban sin desenfocar. Con la mascara el elemento entero (fondo y blur) se recorta con la forma.
+
+   Medidas: --h es el alto visible y --r el radio de las curvas. La caja real mide --h mas --r de alto
+   y el ancho del texto mas --r, porque las curvas invertidas caen afuera de la pestaña. Por eso el
+   padding de abajo y el de la derecha suman --r: el texto queda centrado en la parte visible.
+   Por ejemplo con --h de 30px y --r de 14px la caja mide 44px de alto y se ven 30. */
+.rb .sbdg[data-shape="tab"] {
+  --h: 30px;
+  --r: 14px;
+  --sb: rgba(22, 22, 22, 0.5);
+  height: calc(var(--h) + var(--r));
+  padding: 0 calc(var(--r) + 12px) var(--r) 11px;
+  /* La esquina de arriba a la izquierda copia el redondeado del marco de la foto, que es el padre
+     directo. No alcanza con el overflow hidden del marco: como la pestaña tiene blur y mascara,
+     Chrome la dibuja en una capa aparte que no respeta ese recorte y la esquina quedaba en punta.
+     Con inherit sigue al marco aunque cambie, por ejemplo 22px en la card del listado en celular
+     y 32px en la card de la home en escritorio. */
+  border-radius: 0;
+  border-top-left-radius: inherit;
+  /* El saturate le devuelve un poco de color a la foto desenfocada, que si no queda lavada.
+     El -webkit- va primero por lo mismo que en .glass: al reves el compilador borra el normal. */
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  /* Cinco capas de mascara, todas sin repetir:
+     1. el cuerpo de la pestaña menos la columna de la derecha;
+     2. esa columna de la derecha, menos el cuadradito de abajo donde va la esquina redonda;
+     3. la esquina redonda de abajo a la derecha (un cuarto de circulo);
+     4. la curva invertida de arriba, que cae a la derecha de la pestaña;
+     5. la curva invertida de abajo, que cae debajo de la pestaña.
+     En los radiales el borde va de --r menos medio pixel a --r para que la curva no quede serruchada.
+     Cada capa se pisa 1px con la de al lado (los + 1px). Si quedan justo pegadas, el navegador suaviza
+     el borde de cada una y en la union se ve una costura finita mas clara. La parte que se pisa cae
+     siempre adentro de la pestaña, asi que no cambia la forma. */
+  --m-body: linear-gradient(#000 0 0) 0 0 / calc(100% - 2 * var(--r) + 1px) calc(100% - var(--r)) no-repeat;
+  --m-col: linear-gradient(#000 0 0) right var(--r) top 0 / calc(var(--r) + 1px) calc(100% - 2 * var(--r) + 1px) no-repeat;
+  --m-round: radial-gradient(circle at 0 0, #000 calc(var(--r) - 0.5px), transparent var(--r)) right var(--r) bottom var(--r) / var(--r) var(--r) no-repeat;
+  --m-inv-top: radial-gradient(circle at 100% 100%, transparent calc(var(--r) - 0.5px), #000 var(--r)) right 0 top 0 / calc(var(--r) + 1px) var(--r) no-repeat;
+  --m-inv-left: radial-gradient(circle at 100% 100%, transparent calc(var(--r) - 0.5px), #000 var(--r)) left 0 bottom 0 / var(--r) calc(var(--r) + 1px) no-repeat;
+  -webkit-mask: var(--m-body), var(--m-col), var(--m-round), var(--m-inv-top), var(--m-inv-left);
+  mask: var(--m-body), var(--m-col), var(--m-round), var(--m-inv-top), var(--m-inv-left);
+}
+/* Marco de las fotos de las cards, donde va la pestaña. El fondo grafito es lo que se ve mientras
+   carga la foto, pero va recortado 1px hacia adentro (content-box mas el padding de 1px). Si llega
+   hasta el borde, en la curva de la esquina el navegador mezcla el borde suavizado del fondo con el
+   de la pestaña y queda una linea oscura alrededor. La foto no se achica porque va con position
+   absolute y ocupa todo el marco igual, padding incluido. */
+.rb .photo-frame { background: var(--ink) content-box; padding: 1px; }
+/* En la pestaña la oportunidad queda apenas translucida, para que no pierda el vidrio del resto. */
+.rb .sbdg[data-shape="tab"][data-k="oport"] { --sb: rgba(242, 194, 48, 0.86); }
 .rb .lift { transition: var(--t), transform 0.35s var(--ease); }
 .rb .lift img { transition: transform 0.6s var(--ease); }
 @media (hover: hover) {
@@ -375,7 +535,7 @@
 }
 .rb .card-cta-icon { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .rb a:hover .card-cta,
-.rb a:focus-visible .card-cta { padding-left: 16px; transform: scale(1.04); }
+.rb a:focus-visible .card-cta { padding-left: 16px; transform: scale(1.04); background: var(--acc); color: var(--acc-ink); }
 .rb a:hover .card-cta-label,
 .rb a:focus-visible .card-cta-label { max-width: 120px; opacity: 1; margin-right: 2px; }
 
@@ -388,7 +548,8 @@
   .rb .nl { padding: 10px 13px; font-size: 14px; }
 }
 .rb .nl:hover { color: var(--paper); background: var(--ink-4); }
-.rb .nl.on { background: var(--paper); color: var(--ink); font-weight: 500; }
+/* Seccion actual del menu en amarillo: es lo primero que se ve en cada pagina */
+.rb .nl.on { background: var(--acc); color: var(--acc-ink); font-weight: 500; }
 .rb .fl { color: var(--fog); font-size: 14.5px; }
 .rb .fl:hover { color: var(--paper); }
 
@@ -405,6 +566,81 @@
 .rb .faq-item { transition: var(--t); }
 .rb .faq-item:hover { background: #fff; }
 .rb .pill-link:hover { border-color: var(--ink); }
+
+/* Detalles de acento. Pequeños toques del amarillo, pleno o con transparencia, repartidos por el sitio. */
+
+/* Resaltador para una palabra clave de los titulos sobre fondo claro. El amarillo pleno como texto no se lee
+   sobre papel, asi que se pinta una franja atras de la palabra, como un marcador, y la letra queda grafito.
+   La franja va del 58% al 92% del alto de la linea, o sea de la mitad de la letra para abajo.
+   box-decoration-break hace que si la palabra se corta en dos lineas cada pedazo tenga su franja. */
+.rb .hl {
+  color: var(--ink);
+  background: linear-gradient(transparent 58%, var(--acc-a55) 58%, var(--acc-a55) 92%, transparent 92%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 0 0.06em;
+}
+/* Segunda linea de los titulos sobre grafito: amarillo al 75%, para que acompañe sin competir con la primera */
+.rb .hl-d { color: rgba(242, 194, 48, 0.75); }
+
+/* Texto seleccionado con el mouse, en todo el sitio */
+.rb ::selection { background: var(--acc-a55); color: var(--ink); }
+
+/* Cards que se levantan al pasar el mouse: aro amarillo fino alrededor y la flecha se pinta de amarillo.
+   Aplica a todas las .lift (stock, tipos de carroceria, sucursales, comprar, vender, cambiar). */
+@media (hover: hover) {
+  .rb .lift:hover { box-shadow: 0 0 0 1.5px var(--acc-a55); }
+  .rb .lift:hover .arrow { background: var(--acc); color: var(--acc-ink); }
+  .rb .lift:hover .glass { border-color: var(--acc-a35); }
+}
+
+/* Circulos numerados y de tilde (pasos, garantias): grafito con el numero o el tilde en amarillo.
+   Se usan con la clase step-dot en vez del estilo en linea que tenian. */
+.rb .step-dot { background: var(--ink); color: var(--acc); }
+
+/* Cuadrito del icono en las cards Vendé y Cambiá: tinte amarillo suave en vez del gris */
+.rb .icon-tile { background: var(--acc-a12); box-shadow: inset 0 0 0 1px var(--acc-a35); }
+
+/* Chips que solo informan (no se tocan), como Tasa fija o UVA en la home: borde amarillo transparente */
+.rb span.dchip { border-color: var(--acc-a35); color: var(--paper); }
+
+/* Opcion elegida en el cotizador: borde grafito y un tinte amarillo muy suave de fondo */
+.rb .opt:has(input:checked) { background: var(--acc-a12); }
+
+/* Foco de los campos: ademas del contorno grafito, un halo amarillo transparente alrededor */
+.rb .input:focus { box-shadow: 0 0 0 6px var(--acc-a35); }
+
+/* Links del footer al pasar el mouse */
+.rb .fl:hover { color: var(--acc); }
+
+/* Mapa de fondo de las cards de sucursales (components/site/MapBg.tsx, seccion "Vení a verlos" de la home).
+   Ocupa toda la card pero se ve solo arriba a la derecha, alrededor del pin: la mascara es un ovalo
+   centrado ahi que se desvanece hacia la izquierda y hacia abajo, asi el nombre, la direccion y el
+   horario quedan sobre el color liso de la card. El 78% 22% es mas o menos donde cae el pin, a la altura del nombre, que en el
+   SVG esta anclado arriba a la derecha. */
+.rb .branch-card > :not(.map-bg) { position: relative; }
+.rb .map-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 62% 95% at 78% 22%, #000 20%, transparent 100%);
+  mask-image: radial-gradient(ellipse 62% 95% at 78% 22%, #000 20%, transparent 100%);
+}
+.rb .map-bg svg { display: block; transition: scale 0.9s var(--expo); transform-origin: 75% 35%; }
+/* El halo del pin: amarillo transparente, quieto. Con el hover de la card late, como un "estamos aca". */
+.rb .map-pin-halo { fill: var(--acc-a35); transform-box: fill-box; transform-origin: center; }
+@media (hover: hover) {
+  .rb .branch-card:hover .map-bg svg { scale: 1.06; }
+  .rb .branch-card:hover .map-pin-halo { animation: rb-map-pulse 1.6s var(--expo) infinite; }
+}
+@keyframes rb-map-pulse {
+  from { scale: 0.4; opacity: 1; }
+  to { scale: 1.6; opacity: 0; }
+}
+
+/* Marca de agua gigante del fondo (Ribera, Stock, Cuotas): grafito con un 6% de amarillo encima,
+   asi la hoja oscura toma un tono calido apenas perceptible */
+.rb .watermark { color: color-mix(in srgb, var(--acc) 6%, var(--ink-2)); }
 
 /* Las transiciones se mantienen aunque el sistema operativo tenga las animaciones desactivadas
    (prefers-reduced-motion): es una decisión de diseño explícita. */

@@ -32,8 +32,10 @@ const Check = () => (
 );
 
 export default function Select({ value, onChange, options, placeholder, invalid, icon, className = "", ariaLabel, compact }: Props) {
-  // El menú se monta dentro de .rb para heredar tipografía y colores del sitio.
-  const container = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".rb");
+  // El menú se monta dentro de .rb para heredar tipografía y colores del sitio, en la capa .rb-portal
+  // del layout, que deshace el zoom de la escala por alto (ver ribera.css). Si por algo no esta, va a
+  // .rb directo como antes.
+  const container = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".rb-portal") ?? document.querySelector<HTMLElement>(".rb");
 
   const items = options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
   const toInner = (v: string) => (v === "" ? EMPTY : v);

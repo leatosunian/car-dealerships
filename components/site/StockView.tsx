@@ -1,11 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicCar } from "@/lib/car-format";
+import { gearboxFamily } from "@/lib/vehicle/options";
 import { CarCard } from "./CarCards";
 import { ArrowIcon, CloseIcon, SearchIcon, SortIcon } from "./icons";
 import Select from "./Select";
+import { scrollMarginPx, smoothScrollTo } from "./smoothScroll";
+import { Letters, Words } from "./Split";
 
 const PER_PAGE = 12;
 const CONDS = [
@@ -60,6 +63,26 @@ export default function StockView({ cars }: { cars: PublicCar[] }) {
     router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
   }, [q, cond, body, brands, pathname, router]);
 
+  // Cuando cambia cualquier filtro o el orden, sube suave hasta el principio del listado. Sin esto, si
+  // tocabas "Año desde" abajo de todo en la columna de filtros, la lista cambiaba arriba y no te enterabas.
+  // Solo sube, nunca baja: si el arranque del listado ya esta a la vista o mas abajo (por ejemplo cuando
+  // escribis en el buscador de arriba de todo o tocas 0 km) no se mueve nada, asi no te arranca de donde
+  // estabas escribiendo. El ref es para saltear el primer render, que no es un cambio del usuario.
+  // La comparacion es contra el scroll-mt de la seccion (96px, el lugar del header en mobile) porque
+  // smoothScrollTo frena ahi y no en el borde. El menos 1 es para que medio pixel de redondeo no
+  // dispare un scroll de nada.
+  const firstFilter = useRef(true);
+  useEffect(() => {
+    if (firstFilter.current) {
+      firstFilter.current = false;
+      return;
+    }
+    const list = document.getElementById("resultados");
+    if (!list) return;
+    const margin = scrollMarginPx(list);
+    if (list.getBoundingClientRect().top < margin - 1) smoothScrollTo(list);
+  }, [filterKey]);
+
 
   const options = useMemo(() => {
     const count = (key: (c: PublicCar) => string) => {
@@ -71,7 +94,7 @@ export default function StockView({ cars }: { cars: PublicCar[] }) {
       return Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
     };
     const years = Array.from(new Set(cars.map((c) => c.year))).sort((a, b) => b - a);
-    return { bodies: count((c) => c.body), brands: count((c) => c.brand), fuels: count((c) => c.fuel), gearboxes: count((c) => c.gearbox), years };
+    return { bodies: count((c) => c.body), brands: count((c) => c.brand), fuels: count((c) => c.fuel), gearboxes: count((c) => gearboxFamily(c.gearbox)), years };
   }, [cars]);
 
   const results = useMemo(() => {
@@ -82,7 +105,7 @@ export default function StockView({ cars }: { cars: PublicCar[] }) {
       if (body && c.body !== body) return false;
       if (brands.length && !brands.includes(c.brand)) return false;
       if (fuel && c.fuel !== fuel) return false;
-      if (gearbox && c.gearbox !== gearbox) return false;
+      if (gearbox && gearboxFamily(c.gearbox) !== gearbox) return false;
       if (yearFrom && c.year < Number(yearFrom)) return false;
       if (words.length) {
         const hay = norm(`${c.name} ${c.brand} ${c.model} ${c.year}`);
@@ -113,21 +136,22 @@ export default function StockView({ cars }: { cars: PublicCar[] }) {
 
   const goPage = (p: number) => {
     setPage(p);
-    document.getElementById("resultados")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const list = document.getElementById("resultados");
+    if (list) smoothScrollTo(list);
   };
 
   return (
     <>
       <section className="sheet mx-2.5 mt-2.5 lg:mx-8 lg:mt-6">
-        <span aria-hidden="true" className="watermark -right-2.5 -top-3.5 text-[120px] lg:-bottom-10 lg:right-6 lg:top-auto lg:text-[220px]">Stock</span>
+        <span aria-hidden="true" data-in="letters" data-drift className="watermark -right-2.5 -top-3.5 text-[120px] [--d:200ms] lg:-bottom-10 lg:right-6 lg:top-auto lg:text-[220px]"><Letters text="Stock" /></span>
         <div className="relative flex flex-col gap-5 px-4 pb-4 pt-7 lg:gap-8 lg:px-9 lg:pb-10 lg:pt-12">
           <div className="flex flex-col gap-2.5 px-1.5 lg:gap-3.5 lg:px-0">
-            <h1 className="text-[42px] leading-[0.95] tracking-[-0.055em] lg:text-[72px]">Autos disponibles</h1>
-            <p className="text-[15px] lg:text-[17px]" style={{ color: "var(--fog)" }}>
-              <span className="mono" style={{ color: "var(--paper)" }}>{cars.length}</span> unidades listas para entregar
+            <h1 className="text-[42px] leading-[0.95] tracking-[-0.055em] [--d:350ms] lg:text-[72px]"><Words text="Autos disponibles" /></h1>
+            <p data-in="fade" className="text-[15px] [--d:600ms] lg:text-[17px]" style={{ color: "var(--fog)" }}>
+              <span className="num" style={{ color: "var(--acc)" }}>{cars.length}</span> unidades listas para entregar
             </p>
           </div>
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+          <div data-in="stagger" className="flex flex-col gap-2.5 [--d:700ms] lg:flex-row lg:items-center">
             <label className="flex h-14 flex-1 items-center gap-3 rounded-full px-5 lg:h-16 lg:max-w-[640px] lg:px-6" style={{ background: "var(--ink-3)" }}>
               <SearchIcon size={19} className="flex-none" />
               <span className="sr-only">Buscar por marca o modelo</span>
@@ -148,7 +172,7 @@ export default function StockView({ cars }: { cars: PublicCar[] }) {
       </section>
 
       {/* Mobile: carrocerías + botón de filtros */}
-      <div className="no-scrollbar flex gap-2 overflow-x-auto px-2.5 pt-3.5 lg:hidden">
+      <div data-in="fade" className="no-scrollbar flex gap-2 overflow-x-auto px-2.5 pt-3.5 [--d:900ms] lg:hidden">
         {[["", "Todas"], ...options.bodies.map(([b]) => [b, b])].map(([id, label]) => (
           <button key={id} type="button" aria-pressed={body === id} onClick={() => setBody(id)} className={`chip flex-none${body === id ? " on" : ""}`} style={body === id ? undefined : { background: "var(--panel)", borderColor: "var(--line)" }}>
             {label}
@@ -180,7 +204,7 @@ export default function StockView({ cars }: { cars: PublicCar[] }) {
               <label key={b} className="flex min-h-10 cursor-pointer items-center gap-3 text-[15px]">
                 <input type="checkbox" checked={brands.includes(b)} onChange={(e) => setBrands((list) => (e.target.checked ? [...list, b] : list.filter((x) => x !== b)))} />
                 {b}
-                <span className="mono mut ml-auto text-[12.5px]">{n}</span>
+                <span className="num mut ml-auto text-[12.5px]">{n}</span>
               </label>
             ))}
           </fieldset>
@@ -200,16 +224,16 @@ export default function StockView({ cars }: { cars: PublicCar[] }) {
           <div className="hidden flex-col gap-3.5 rounded-3xl p-[22px] lg:flex" style={{ background: "var(--ink)", color: "var(--paper)" }}>
             <span className="text-[17px] font-medium leading-snug tracking-[-0.02em]">¿No está el que buscás?</span>
             <span className="text-[14px] leading-normal" style={{ color: "var(--fog)" }}>Te avisamos por WhatsApp cuando entre uno parecido.</span>
-            <Link href="/contacto?motivo=comprar" className="btn light" style={{ height: 48, fontSize: 14 }}>Avisame</Link>
+            <Link href="/contacto?motivo=comprar" className="btn acc" style={{ height: 48, fontSize: 14 }}>Avisame</Link>
           </div>
         </aside>
 
         {/* Resultados */}
         <div className="flex min-w-0 flex-1 flex-col gap-4 lg:gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-2.5 lg:gap-4 lg:px-0">
+          <div data-r="fade" className="flex flex-wrap items-center justify-between gap-3 px-2.5 lg:gap-4 lg:px-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="mut text-[14.5px] lg:text-[15px]">
-                Mostrando <span className="mono" style={{ color: "var(--ink)" }}>{results.length} {results.length === 1 ? "auto" : "autos"}</span>
+                Mostrando <span className="num" style={{ color: "var(--ink)" }}>{results.length} {results.length === 1 ? "auto" : "autos"}</span>
               </span>
               {tags.map((t) => (
                 <span key={t.label} className="inline-flex h-9 items-center gap-1.5 rounded-full pl-3.5 pr-2 text-[13.5px]" style={{ background: "var(--stone)" }}>
@@ -232,7 +256,7 @@ export default function StockView({ cars }: { cars: PublicCar[] }) {
               {shown.map((car) => <CarCard key={car.uuid} car={car} />)}
             </div>
           ) : (
-            <div className="panel flex flex-col items-start gap-3 p-8 lg:items-center lg:gap-4 lg:p-14 lg:text-center">
+            <div data-r="up" className="panel flex flex-col items-start gap-3 p-8 lg:items-center lg:gap-4 lg:p-14 lg:text-center">
               <span className="text-[21px] font-semibold tracking-[-0.03em] lg:text-[26px]">No hay unidades con esos filtros.</span>
               <span className="mut max-w-[420px] text-[14.5px] leading-normal lg:text-[15.5px]">Probá cambiar la carrocería o la marca. También podemos buscarlo por vos.</span>
               <span className="flex flex-wrap gap-2.5">
@@ -246,9 +270,9 @@ export default function StockView({ cars }: { cars: PublicCar[] }) {
             <nav aria-label="Páginas" className="flex flex-wrap justify-center gap-1.5 pt-4">
               {Array.from({ length: pages }, (_, i) => i + 1).map((p) =>
                 p === page ? (
-                  <span key={p} aria-current="page" className="mono flex h-12 w-12 items-center justify-center rounded-full text-[14px]" style={{ background: "var(--ink)", color: "var(--paper)" }}>{p}</span>
+                  <span key={p} aria-current="page" className="num flex h-12 w-12 items-center justify-center rounded-full text-[14px]" style={{ background: "var(--ink)", color: "var(--paper)" }}>{p}</span>
                 ) : (
-                  <button key={p} type="button" onClick={() => goPage(p)} className="pill-link mono flex h-12 w-12 items-center justify-center rounded-full border text-[14px]" style={{ borderColor: "var(--silver)" }}>{p}</button>
+                  <button key={p} type="button" onClick={() => goPage(p)} className="pill-link num flex h-12 w-12 items-center justify-center rounded-full border text-[14px]" style={{ borderColor: "var(--silver)" }}>{p}</button>
                 )
               )}
               {page < pages && (

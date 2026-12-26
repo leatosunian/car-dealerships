@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Onest } from "next/font/google";
 import "@/app/globals.css";
 import SessionWrapper from "@/components/SessionWrapper";
 
 const inter = Inter({ subsets: ["latin"], display: "swap" });
+// Onest se carga aca y no en el layout del admin porque los dialogs y selects de Radix
+// se montan en un portal directo en el body. Si la variable viviera en un div del admin,
+// esos portales no la verian y quedarian con otra fuente.
+const onest = Onest({ subsets: ["latin"], display: "swap", variable: "--font-onest" });
 
 export const metadata: Metadata = {
   title: "Concesionaria | Inicio",
@@ -18,22 +22,7 @@ export default function RootLayout({
   return (
     <SessionWrapper>
       <html lang="es" suppressHydrationWarning>
-        <head>
-          <link rel="icon" href="/favicon.ico" sizes="any" />
-          <link
-            rel="icon"
-            href="/icon.ico"
-            type="image/ico"
-            sizes="all"
-          />
-          <link
-            rel="apple-touch-icon"
-            href="/apple-icon.png"
-            type="image/png"
-            sizes="all"
-          />
-        </head>
-        <body className={inter.className} suppressHydrationWarning>{children}</body>
+        <body className={`${inter.className} ${onest.variable}`} suppressHydrationWarning>{children}</body>
       </html>
     </SessionWrapper>
   );

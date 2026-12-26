@@ -28,12 +28,15 @@ export function HomeSearch() {
     router.push(`/vehicles${qs ? `?${qs}` : ""}`);
   }
 
+  // El color va fijo en el form porque el buscador vive adentro de la hoja oscura del hero, que pone el
+  // texto en blanco. Sin esto la lupa (que pinta con currentColor) y lo que escribe el usuario salian
+  // blancos sobre el fondo blanco y no se veian.
   return (
     <form
       role="search"
       onSubmit={submit}
       className="flex flex-col gap-2 rounded-[30px] bg-white p-2 lg:h-[78px] lg:flex-row lg:items-center lg:gap-3 lg:rounded-full lg:py-2 lg:pl-[30px] lg:pr-2"
-      style={{ boxShadow: "0 18px 50px rgba(0,0,0,0.12)" }}
+      style={{ boxShadow: "0 18px 50px rgba(0,0,0,0.12)", color: "var(--ink)" }}
     >
       <label className="flex h-14 flex-1 items-center gap-3 px-4 lg:h-auto lg:px-0">
         <SearchIcon className="flex-none" />
@@ -85,11 +88,11 @@ export function HomeArrivals({ cars }: { cars: PublicCar[] }) {
     <>
       <div className="mb-7 flex items-end justify-between gap-6 lg:mb-9">
         <div className="flex flex-col gap-3.5">
-          <h2 className="text-[38px] font-semibold leading-none tracking-[-0.05em] lg:text-[60px]">Recién llegados</h2>
-          <p className="mut text-[15px] lg:text-[16.5px]">Las últimas unidades que entraron. Se reservan rápido.</p>
+          <h2 data-r="title" className="text-[38px] font-semibold leading-none tracking-[-0.05em] lg:text-[60px]">Recién llegados</h2>
+          <p data-r="up" className="mut text-[15px] lg:text-[16.5px]">Las últimas unidades que entraron. Se reservan rápido.</p>
         </div>
-        <span className="hidden items-center gap-2 lg:flex">
-          <span className="mono mut mr-3 text-[13px]">{page + 1} / {pages}</span>
+        <span data-r="fade" className="hidden items-center gap-2 lg:flex">
+          <span className="num mut mr-3 text-[13px]">{page + 1} / {pages}</span>
           <button type="button" onClick={() => setPage((page - 1 + pages) % pages)} aria-label="Anteriores" className="pill-link flex h-14 w-14 items-center justify-center rounded-full border" style={{ borderColor: "var(--silver)" }}>
             <BackIcon />
           </button>
@@ -148,7 +151,7 @@ export function HomeQuote() {
         </label>
       </div>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-2.5">
-        <button type="submit" className="btn go">Cotizar mi usado<span className="arrow"><ArrowIcon /></span></button>
+        <button type="submit" className="btn acc go">Cotizar mi usado<span className="arrow"><ArrowIcon /></span></button>
         <span className="mut text-[14px]">Sin compromiso · Respuesta por WhatsApp</span>
       </div>
     </form>
@@ -164,12 +167,12 @@ export function FinanceTeaser() {
   const cuota = cuotaFrancesa(monto, site.tnaFija, plazo);
 
   return (
-    <div className="flex flex-col gap-[22px] rounded-[26px] p-6 lg:w-[560px] lg:flex-none lg:p-8" style={{ background: "var(--paper)", color: "var(--ink)" }}>
+    <div data-r="slide" className="flex flex-col gap-[22px] rounded-[26px] p-6 lg:w-[560px] lg:flex-none lg:p-8" style={{ background: "var(--paper)", color: "var(--ink)" }}>
       <div className="flex flex-col gap-2.5">
         <span id="h-monto" className="text-[14px]">Monto a financiar</span>
         <div role="radiogroup" aria-labelledby="h-monto" className="grid grid-cols-2 gap-2 sm:flex">
           {MONTOS.map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={monto === m} onClick={() => setMonto(m)} className={`chip mono${monto === m ? " on" : ""}`} style={{ fontSize: 13 }}>
+            <button key={m} type="button" role="radio" aria-checked={monto === m} onClick={() => setMonto(m)} className={`chip num${monto === m ? " on" : ""}`} style={{ fontSize: 13 }}>
               $ {m / 1_000_000} M
             </button>
           ))}
@@ -179,7 +182,7 @@ export function FinanceTeaser() {
         <span id="h-plazo" className="text-[14px]">Plazo en meses</span>
         <div role="radiogroup" aria-labelledby="h-plazo" className="grid grid-cols-5 gap-1.5 lg:gap-2">
           {PLAZOS.map((p) => (
-            <button key={p} type="button" role="radio" aria-checked={plazo === p} onClick={() => setPlazo(p)} className={`chip mono${plazo === p ? " on" : ""}`} style={{ fontSize: 13, padding: 0 }}>
+            <button key={p} type="button" role="radio" aria-checked={plazo === p} onClick={() => setPlazo(p)} className={`chip num${plazo === p ? " on" : ""}`} style={{ fontSize: 13, padding: 0 }}>
               {p}
             </button>
           ))}
@@ -190,9 +193,9 @@ export function FinanceTeaser() {
           <span className="mut text-[14px]">Cuota mensual estimada</span>
           <span className="text-[40px] font-semibold leading-none tracking-[-0.05em] lg:text-[50px]">{pesos(cuota)}</span>
         </span>
-        <Link href="/financiacion" className="btn">Simular en detalle</Link>
+        <Link href="/financiacion" className="btn acc">Simular en detalle</Link>
       </div>
-      <p className="mono mut text-[12px] leading-relaxed">TNA {tnaLabel(site.tnaFija)} · Sistema francés · Valor de referencia. El CFTEA con IVA se informa en cada propuesta.</p>
+      <p className="num mut text-[12px] leading-relaxed">TNA {tnaLabel(site.tnaFija)} · Sistema francés · Valor de referencia. El CFTEA con IVA se informa en cada propuesta.</p>
     </div>
   );
 }

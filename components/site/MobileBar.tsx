@@ -35,13 +35,13 @@ export default function MobileBar() {
             onClick={(e) => { e.currentTarget.href = waLink(`Hola, me interesa este auto: ${window.location.href}`); }}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn light flex-1"
+            className="btn acc flex-1"
             style={{ height: 52 }}
           >
             {action.label}
           </a>
         ) : (
-          <Link href={action.href} className="btn light flex-1" style={{ height: 52 }}>
+          <Link href={action.href} className="btn acc flex-1" style={{ height: 52 }}>
             {action.label}
           </Link>
         )}

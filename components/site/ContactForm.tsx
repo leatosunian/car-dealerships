@@ -109,7 +109,7 @@ export default function ContactForm() {
       {error && <p className="err" role="alert">{error}</p>}
       <div className="flex flex-col-reverse gap-4 border-t pt-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6" style={{ borderColor: "var(--mist)" }}>
         <p className="mut max-w-[420px] text-[13px] leading-relaxed">Usamos tus datos solo para responderte (Ley 25.326). Podés pedir que los borremos cuando quieras.</p>
-        <button type="submit" className="btn go" disabled={sending}>{sending ? "Enviando…" : "Enviar mensaje"}<span className="arrow"><ArrowIcon /></span></button>
+        <button type="submit" className="btn acc go" disabled={sending}>{sending ? "Enviando…" : "Enviar mensaje"}<span className="arrow"><ArrowIcon /></span></button>
       </div>
     </form>
   );

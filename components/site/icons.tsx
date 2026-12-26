@@ -1,5 +1,3 @@
-import { site } from "@/lib/site";
-
 type P = { size?: number; className?: string };
 
 export const ArrowIcon = ({ size = 15 }: P) => (
@@ -78,14 +76,66 @@ export const SortIcon = ({ size = 15 }: P) => (
   </svg>
 );
 
-export function Mark({ size = 42, radius = 14, font = 16 }: { size?: number; radius?: number; font?: number }) {
+// Franjas de agua que tapan el reflejo de la R. Son los huecos entre ondas: se pintan del color
+// del fondo encima del reflejo, asi la R de abajo queda cortada en rayas como reflejada en el rio.
+// Cada par es [y, alto] dentro de la caja de 120. Van de arriba hacia abajo y se hacen mas anchas,
+// por eso el reflejo se va desarmando a medida que se aleja de la orilla.
+// Despues de y 106 no hace falta tapar nada porque el reflejo termina ahi (la R arranca en y 14).
+const WATER_GAPS: [number, number][] = [
+  [69, 3],
+  [76.5, 3.5],
+  [84, 4],
+  [91.5, 4.5],
+  [99, 4.5],
+];
+
+// La R dibujada con relleno (no con trazo) para que se vea igual en cualquier tamaño.
+// La caja es de 120 y la R ocupa de y 14 a y 56, justo arriba de la linea de orilla que esta en y 60.
+// Va aparte porque se usa dos veces: derecha arriba y espejada abajo como reflejo.
+function ReflejoR() {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex flex-none items-center justify-center font-bold"
-      style={{ width: size, height: size, borderRadius: radius, background: "var(--paper)", color: "var(--ink)", fontSize: font, letterSpacing: "-0.04em" }}
-    >
-      {site.monogram}
-    </span>
+    <>
+      <rect x="40" y="14" width="10" height="42" />
+      {/* Panza de la R: el borde de afuera tiene radio 15 y el agujero de adentro radio 5 */}
+      <path d="M40 14H62A15 15 0 0 1 62 44H45V34H62A5 5 0 0 0 62 24H40Z" />
+      {/* Pata a 45 grados, cortada plana en y 56 para que apoye sobre la orilla */}
+      <path d="M56.5 42.5L63.5 35.5L84.1 56H69.9Z" />
+    </>
+  );
+}
+
+// Simbolo de la marca (propuesta Reflejo): la R y su reflejo en el agua, separados por la orilla.
+// Ribera es justo eso, la linea donde termina la tierra y empieza el rio.
+// Se usa en el header (42 en escritorio, 40 en celular), en el footer (46) y en el pin del mapa de sucursales (24).
+// En el admin va en el rail (32), en el login (36) y en la pantalla de carga (56).
+// size: el lado del cuadrado en px. radius: el redondeo de las esquinas en px, igual que antes.
+// El viewBox es de 120, asi que el radio se pasa a esa escala: por ejemplo radius 14 con size 42 da 40 unidades.
+// bg: el color del cuadrado. Por defecto es --paper, que solo existe en el sitio publico (.rb);
+// el admin no tiene --paper y usa --mist para el claro, por eso ahi se pasa bg="var(--mist)".
+// No usa clipPath ni mask a proposito: el simbolo aparece varias veces en la misma pagina
+// y con ids repetidos algunos navegadores pintan mal, por eso las ondas son rectangulos encima.
+export function Mark({ size = 42, radius = 14, bg = "var(--paper)" }: { size?: number; radius?: number; bg?: string }) {
+  const rx = (radius * 120) / size;
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 120" aria-hidden="true" className="flex-none">
+      <rect width="120" height="120" rx={rx} fill={bg} />
+      <g fill="var(--ink)">
+        <ReflejoR />
+      </g>
+      {/* La orilla y el reflejo van en el color de la marca (--mk-water, definido en ribera.css).
+          En el admin esa variable no existe, asi que caen al grafito y al 0.42 de siempre. */}
+      <rect x="22" y="59" width="76" height="2" fill="var(--mk-water, var(--ink))" />
+      {/* Reflejo: la misma R espejada sobre y 60 (y pasa a ser 120 menos y) y mas clara */}
+      <g fill="var(--mk-water, var(--ink))" style={{ opacity: "var(--mk-ro, 0.42)" }} transform="translate(0 120) scale(1 -1)">
+        <ReflejoR />
+      </g>
+      {/* Las franjas cubren solo de x 34 a x 90, que es donde esta la R. Si fueran de lado a lado
+          taparian las esquinas redondeadas del cuadrado con el color del fondo. */}
+      <g fill={bg}>
+        {WATER_GAPS.map(([y, h]) => (
+          <rect key={y} x="34" y={y} width="56" height={h} />
+        ))}
+      </g>
+    </svg>
   );
 }

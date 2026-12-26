@@ -1,0 +1,436 @@
+/* Animaciones del sitio publico. Todo vive bajo .rb igual que ribera.css, asi el admin no se entera.
+
+   Conviven tres sistemas:
+   1. El loader de entrada (components/site/IntroLoader.tsx), una vez por pestaña.
+   2. data-in: la entrada de lo que esta arriba de todo en cada pagina (header, hero, titulo).
+      Son animaciones CSS puras que arrancan solas al montarse. Como el template de (home) vuelve
+      a montar la pagina en cada navegacion, se repiten cada vez que cambias de seccion.
+   3. data-r: lo que aparece al scrollear. components/site/MotionFx.tsx le pone la clase is-in
+      cuando el elemento entra en pantalla y le escribe --rd con el escalonado.
+
+   Todas las animaciones usan fill "backwards" y no "both": mientras esperan su delay muestran el
+   estado inicial, pero al terminar no dejan nada puesto. Un transform o un clip-path que quede
+   colgado rompe los sticky y fixed de adentro (el panel de filtros del stock, por ejemplo).
+   Por la misma razon se animan translate, scale y rotate sueltos y no transform: el hover de las
+   cards (.lift) usa transform y asi los dos se suman en vez de pisarse. */
+
+.rb {
+  /* Salida exponencial: arranca rapido y frena muy largo. Es la curva de casi todas las entradas. */
+  --expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Entra y sale lento, rapido en el medio. Para cortinas y barridos, que tienen que verse completos. */
+  --quart-io: cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+/* ---------- Pausa mientras esta el loader ----------
+   El script del layout pone rb-loading en el html antes de pintar. Mientras esta, no se puede
+   scrollear y todo lo animado del sitio queda congelado en su primer cuadro (que, por el fill
+   backwards, es el estado escondido). Cuando el loader se abre saca la clase y todo arranca junto.
+   El loader en si queda afuera de la pausa, obvio. */
+html.rb-loading { overflow: hidden; }
+html.rb-loading .rb :not(.rb-loader, .rb-loader *) { animation-play-state: paused !important; }
+
+/* ---------- Loader ---------- */
+.rb-loader { display: none; }
+html.rb-loading .rb-loader { display: block; }
+.rb .rb-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  color: var(--fog);
+  --p: 0;
+}
+/* Las dos mitades. Al abrir, la de arriba se va para arriba y la de abajo para abajo.
+   La de abajo es un pelito mas oscura: es el agua. */
+.rb .ld-half {
+  position: absolute;
+  inset-inline: 0;
+  overflow: hidden;
+  background: var(--ink);
+  transition: translate 1.3s var(--quart-io);
+}
+.rb .ld-top { top: 0; bottom: 50%; }
+.rb .ld-bot { top: 50%; bottom: 0; background: #111110; }
+.rb .rb-loader.is-out .ld-top { translate: 0 -100%; }
+.rb .rb-loader.is-out .ld-bot { translate: 0 100%; transition-delay: 0.06s; }
+
+/* El nombre gigante. line-height tan bajo hace que el borde de abajo de la caja caiga casi en la
+   linea base de las letras, asi "Ribera" queda parado sobre la orilla sin flotar.
+   Las letras suben desde abajo de la orilla: como la mitad tiene overflow hidden, lo que esta
+   por debajo del borde no se ve y parece que emergen de la linea. */
+.rb .ld-word {
+  position: absolute;
+  left: 50%;
+  bottom: -0.012em;
+  translate: -50% 0;
+  margin: 0;
+  font-size: clamp(84px, 25vw, 320px);
+  font-weight: 600;
+  letter-spacing: -0.065em;
+  line-height: 0.74;
+  color: var(--paper);
+  white-space: nowrap;
+  padding-right: 0.065em;
+}
+.rb .ld-word .ltr { animation: rb-ld-rise 1.35s var(--expo) calc(0.2s + var(--i) * 75ms) backwards; }
+.rb .ld-dot { color: var(--acc); }
+@keyframes rb-ld-rise {
+  from { translate: 0 108%; }
+}
+/* El reflejo: el mismo texto espejado con scale 1 -1, pegado arriba de la mitad de agua.
+   Al estar espejado, la misma animacion de subir lo hace bajar desde la orilla.
+   Lleva dos mascaras que se intersectan: un degrade que lo apaga a medida que se aleja de la orilla
+   y unas rayas horizontales de 5 px cada 8 px, que son las ondas. Encima el filtro de turbulencia
+   del SVG lo hace temblar de costado. Las mascaras se leen antes de espejar, por eso el degrade
+   va "to top": abajo en el texto original es arriba en el reflejo. */
+.rb .ld-reflex {
+  top: -0.012em;
+  bottom: auto;
+  scale: 1 -1;
+  opacity: 0.3;
+  filter: url(#rb-ld-water);
+  -webkit-mask-image: linear-gradient(to top, #000 5%, transparent 80%), repeating-linear-gradient(to top, #000 0 5px, transparent 5px 8px);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to top, #000 5%, transparent 80%), repeating-linear-gradient(to top, #000 0 5px, transparent 5px 8px);
+  mask-composite: intersect;
+}
+
+/* Sin display ni align-items aca: los pone cada elemento con clases de Tailwind (flex, hidden sm:flex, items-end), porque
+   esta regla pesa mas que esas clases y por ejemplo la etiqueta de la derecha se veia en el celular. */
+.rb .ld-corner {
+  position: absolute;
+  gap: 12px;
+  animation: rb-fade-up 1.1s var(--expo) 0.55s backwards;
+}
+
+/* La orilla: crece desde el centro con --p y brilla un poco mas al llegar a 100 (is-done). */
+.rb .ld-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--acc);
+  transform: scaleX(var(--p));
+  box-shadow: 0 0 22px 1px rgba(242, 194, 48, 0.45);
+  transition: opacity 0.5s ease, box-shadow 0.4s ease;
+}
+.rb .rb-loader.is-done .ld-line { box-shadow: 0 0 46px 6px rgba(242, 194, 48, 0.7); }
+.rb .rb-loader.is-out .ld-line { opacity: 0; }
+
+/* ---------- Barra de progreso de lectura (MotionFx) ---------- */
+.rb .rb-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 60;
+  background: var(--acc);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+/* ---------- Transicion entre paginas (template.tsx) ----------
+   El contenido entra con un fundido corto y la primera hoja (la oscura de arriba) se despliega
+   hacia abajo como una cortina, desde un rectangulo mas corto y mas redondeado hasta su tamaño real.
+   El recorte de arriba es 0 a proposito: el header de escritorio flota encima de la hoja con texto
+   claro, y si la hoja se achicara por arriba ese texto quedaria un instante sobre el fondo claro.
+   --sheet-r es el redondeo final, el mismo que tiene .sheet en ribera.css, para que al terminar
+   no haya salto en las esquinas. */
+.rb .page-enter { animation: rb-page-in 0.6s var(--expo) backwards; }
+.rb .page-enter > main > :first-child {
+  --sheet-r: 32px;
+  animation: rb-sheet-in 1.5s var(--expo) backwards;
+}
+@media (min-width: 1024px) {
+  .rb .page-enter > main > :first-child { --sheet-r: 40px; }
+}
+@keyframes rb-page-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes rb-sheet-in {
+  from { clip-path: inset(0 1.5% 18% 1.5% round 56px); }
+  to { clip-path: inset(0 0 0 0 round var(--sheet-r)); }
+}
+
+/* ---------- Entradas al montar (data-in) ----------
+   El delay de cada una va en --d, que se pone con una clase de Tailwind tipo [--d:400ms]. */
+.rb [data-in="fade"] { animation: rb-fade-up 1.1s var(--expo) var(--d, 0s) backwards; }
+.rb [data-in="rise"] { animation: rb-rise 1.3s var(--expo) var(--d, 0s) backwards; }
+.rb [data-in="slide"] { animation: rb-slide 1.3s var(--expo) var(--d, 0s) backwards; }
+.rb [data-in="pop"] { animation: rb-pop 1s var(--expo) var(--d, 0s) backwards; }
+.rb [data-in="drop"] { animation: rb-drop 1.1s var(--expo) var(--d, 0s) backwards; }
+.rb [data-in="media"] { animation: rb-media 1.7s var(--expo) var(--d, 0s) backwards; }
+.rb [data-in="media"] > img { animation: rb-media-img 2.2s var(--expo) var(--d, 0s) backwards; }
+
+/* Hijos escalonados: cada uno sale 90 ms despues del anterior. --si es la posicion del hijo
+   empezando en 0, por eso el nth-child 2 lleva 1. Con 10 alcanza para todo lo que hay hoy. */
+.rb [data-in="stagger"] > * { animation: rb-fade-up 1s var(--expo) calc(var(--d, 0s) + var(--si, 0) * 90ms) backwards; }
+.rb :is([data-in="stagger"], [data-in="nav"], [data-in="menu"]) > :nth-child(2) { --si: 1; }
+.rb :is([data-in="stagger"], [data-in="nav"], [data-in="menu"]) > :nth-child(3) { --si: 2; }
+.rb :is([data-in="stagger"], [data-in="nav"], [data-in="menu"]) > :nth-child(4) { --si: 3; }
+.rb :is([data-in="stagger"], [data-in="nav"], [data-in="menu"]) > :nth-child(5) { --si: 4; }
+.rb :is([data-in="stagger"], [data-in="nav"], [data-in="menu"]) > :nth-child(6) { --si: 5; }
+.rb :is([data-in="stagger"], [data-in="nav"], [data-in="menu"]) > :nth-child(7) { --si: 6; }
+.rb :is([data-in="stagger"], [data-in="nav"], [data-in="menu"]) > :nth-child(8) { --si: 7; }
+.rb :is([data-in="stagger"], [data-in="nav"], [data-in="menu"]) > :nth-child(9) { --si: 8; }
+.rb :is([data-in="stagger"], [data-in="nav"], [data-in="menu"]) > :nth-child(10) { --si: 9; }
+
+/* Menu del header en escritorio: la capsula se abre desde el centro y los links caen uno atras del otro. */
+.rb [data-in="nav"] { animation: rb-nav 1.3s var(--expo) var(--d, 0s) backwards; }
+.rb [data-in="nav"] > * { animation: rb-drop 0.9s var(--expo) calc(var(--d, 0s) + 0.25s + var(--si, 0) * 60ms) backwards; }
+@keyframes rb-nav {
+  from { clip-path: inset(0 50% round 999px); }
+  to { clip-path: inset(0 0 round 999px); }
+}
+/* Menu desplegable del celular: la caja baja apenas desde el header y los items entran de la
+   izquierda en cascada cada vez que se abre. Sin desenfoque: en el celular se ve sucio y cuesta mas. */
+.rb [data-in="menu"] { animation: rb-menu 0.45s var(--expo) backwards; transform-origin: 50% 0; }
+.rb [data-in="menu"] > * { animation: rb-menu-item 0.7s var(--expo) calc(0.06s + var(--si, 0) * 45ms) backwards; }
+@keyframes rb-menu {
+  from { opacity: 0; translate: 0 -10px; scale: 0.97; }
+}
+@keyframes rb-menu-item {
+  from { opacity: 0; translate: -18px 0; }
+}
+
+/* Titulos partidos en palabras (Words de Split.tsx). Cada palabra tiene su propia caja con
+   overflow hidden que hace de mascara, y adentro la palabra sube girando apenas, apoyada en
+   su esquina de abajo a la izquierda. El padding con margen negativo agranda la mascara para
+   que no corte tildes ni la cola de la g y la p, sin mover nada de lugar. */
+.rb .w {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding: 0.12em 0.05em 0.16em;
+  margin: -0.12em -0.05em -0.16em;
+}
+.rb .w > span {
+  display: inline-block;
+  transform-origin: 0 100%;
+  animation: rb-word 1.3s var(--expo) calc(var(--d, 0s) + var(--i, 0) * 75ms) backwards;
+}
+@keyframes rb-word {
+  from { translate: 0 118%; rotate: 7deg; }
+}
+
+/* Letras de las marcas de agua (Letters de Split.tsx): suben desenfocadas una atras de otra. */
+.rb .ltr { display: inline-block; }
+.rb [data-in] .ltr { animation: rb-letter 1.7s var(--expo) calc(var(--d, 0s) + var(--i, 0) * 70ms) backwards; }
+.rb [data-r].is-in .ltr { animation: rb-letter 1.7s var(--expo) calc(var(--rd, 0s) + var(--i, 0) * 70ms) backwards; }
+@keyframes rb-letter {
+  from { opacity: 0; translate: 0 40%; filter: blur(14px); }
+}
+
+/* ---------- Hero de la home ----------
+   La foto se descubre con un barrido de derecha a izquierda mientras el auto pasa de casi negro
+   y desenfocado a nitido, como si se prendieran las luces. */
+.rb [data-in="photo"] { animation: rb-wipe 1.8s var(--quart-io) var(--d, 0s) backwards; }
+.rb [data-in="photo"] > img { animation: rb-ignite 2.8s var(--expo) var(--d, 0s) backwards; }
+@keyframes rb-wipe {
+  from { clip-path: inset(0 0 0 100%); }
+  to { clip-path: inset(0 0 0 0); }
+}
+/* El 55% hace que la luz y el foco lleguen antes que el zoom, que sigue frenando hasta el final. */
+@keyframes rb-ignite {
+  0% { scale: 1.4; filter: brightness(0.1) saturate(0) blur(8px); }
+  55% { filter: brightness(0.85) saturate(0.8) blur(0); }
+}
+/* ---------- Aparicion al scrollear (data-r) ----------
+   Antes de entrar en pantalla quedan invisibles, pero solo si el html tiene rb-js. Esa clase la pone
+   el script del layout, y si el JS del sitio no llega en 6 s la saca: asi nunca queda nada escondido. */
+html.rb-js .rb [data-r]:not(.is-in) { opacity: 0; }
+.rb [data-r].is-in { animation: rb-fade-up 1.1s var(--expo) var(--rd, 0s) backwards; }
+.rb [data-r="title"].is-in { animation-name: rb-rise; animation-duration: 1.3s; }
+.rb [data-r="card"].is-in { animation-name: rb-card; animation-duration: 1.3s; }
+.rb [data-r="pop"].is-in { animation-name: rb-pop; animation-duration: 0.9s; }
+.rb [data-r="slide"].is-in { animation-name: rb-slide; animation-duration: 1.3s; }
+.rb [data-r="fade"].is-in { animation-name: rb-fade; animation-duration: 1.4s; }
+.rb [data-r="letters"].is-in { animation: none; }
+.rb [data-r="media"].is-in { animation-name: rb-media; animation-duration: 1.6s; }
+.rb [data-r="media"].is-in > img { animation: rb-media-img 2s var(--expo) var(--rd, 0s) backwards; }
+
+/* El resaltador amarillo de los titulos (.hl) se pinta de izquierda a derecha despues de que
+   el titulo termino de subir, como pasando un marcador por la palabra. */
+.rb .hl { background-repeat: no-repeat; background-size: 100% 100%; }
+.rb [data-r].is-in .hl,
+.rb [data-in] .hl { animation: rb-hl 1.1s var(--expo) calc(var(--rd, var(--d, 0s)) + 0.6s) backwards; }
+@keyframes rb-hl {
+  from { background-size: 0% 100%; }
+}
+
+/* ---------- Keyframes compartidos ---------- */
+@keyframes rb-fade { from { opacity: 0; } }
+@keyframes rb-fade-up {
+  from { opacity: 0; translate: 0 44px; filter: blur(8px); }
+}
+@keyframes rb-drop {
+  from { opacity: 0; translate: 0 -22px; }
+}
+@keyframes rb-slide {
+  from { opacity: 0; translate: 64px 0; filter: blur(10px); }
+}
+@keyframes rb-pop {
+  from { opacity: 0; scale: 0.78; filter: blur(6px); }
+}
+@keyframes rb-card {
+  from { opacity: 0; translate: 0 90px; scale: 0.94; }
+}
+/* Titulo que sube desde atras de una linea invisible: se mueve para arriba lo mismo que se
+   destapa, asi el borde del recorte queda quieto en el lugar donde termina el titulo.
+   El -0.3em del final deja margen para tildes y colas de letras mientras dura la animacion. */
+@keyframes rb-rise {
+  from { translate: 0 100%; clip-path: inset(-0.3em -0.3em 100% -0.3em); }
+  to { translate: 0 0; clip-path: inset(-0.3em -0.3em -0.3em -0.3em); }
+}
+/* Fotos: el marco se abre desde un rectangulo mas chico y la foto de adentro se aleja. */
+@keyframes rb-media {
+  from { clip-path: inset(12% 9% 12% 9% round 56px); }
+  to { clip-path: inset(0 0 0 0 round 0px); }
+}
+@keyframes rb-media-img {
+  from { scale: 1.35; }
+}
+@keyframes rb-gallery {
+  from { opacity: 0; scale: 1.06; }
+}
+/* Foto nueva de la galeria de la ficha: Gallery le cambia la key al Image, asi que se monta otra vez y entra. */
+.rb .gal-in { animation: rb-gallery 0.8s var(--expo) backwards; }
+
+/* ---------- Parallax (MotionFx escribe --plx de -1 a 1) ----------
+   La foto es un 14% mas grande que su marco y se corre hasta un 7% para cada lado, asi nunca
+   se ven los bordes. Se mueve en el mismo sentido que el scroll pero mas lento, por eso se
+   siente mas lejos. Por ejemplo con --plx en 0,5 (pasando el centro) baja un 3,5%. */
+.rb [data-plx] { overflow: hidden; }
+.rb [data-plx] > img {
+  scale: 1.14;
+  translate: 0 calc(var(--plx, 0) * 7%);
+}
+/* Las marcas de agua se deslizan de costado mientras pasan por la pantalla. */
+.rb [data-drift] { translate: calc(var(--plx, 0) * -7%) 0; }
+
+/* ---------- Luz que sigue al mouse ----------
+   Las cards .lift y la hoja oscura de arriba tienen un brillo amarillo muy suave donde esta el
+   puntero (--mx y --my los escribe MotionFx). Solo aparece en hover, nunca en pantallas tactiles. */
+.rb .lift:not(.absolute, .relative, .fixed, .sticky) { position: relative; }
+.rb .lift::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(242, 194, 48, 0.14), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+/* En la hoja el brillo va por debajo del contenido: isolation crea un contexto de apilado propio
+   y el z-index -1 lo deja arriba del fondo grafito pero abajo de textos y fotos. */
+.rb .sheet { isolation: isolate; }
+.rb .sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(640px circle at var(--mx, 70%) var(--my, 0px), rgba(242, 194, 48, 0.08), transparent 65%);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+@media (hover: hover) {
+  .rb .lift:hover::after,
+  .rb .sheet:hover::before { opacity: 1; }
+}
+
+/* ---------- Microinteracciones ---------- */
+/* Flechas: al pasar el mouse la flecha sale por la derecha y vuelve a entrar por la izquierda.
+   El salto del 45% al 46% es instantaneo y no se ve porque en ese momento esta afuera del circulo. */
+.rb .arrow { overflow: hidden; }
+@media (hover: hover) {
+  .rb :is(.btn, .row-link, .lift, .pill-link):hover .arrow svg { animation: rb-arrow-loop 0.65s; }
+}
+@keyframes rb-arrow-loop {
+  0% { translate: 0 0; animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+  45% { translate: 170% 0; }
+  46% { translate: -170% 0; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  100% { translate: 0 0; }
+}
+/* ---------- Preguntas frecuentes (Faq en components/site/FinanceClient.tsx) ----------
+   La abierta lleva data-open. Al abrir pasan cuatro cosas juntas:
+   1. La card se aclara a blanco y toma una sombra suave, asi se despega de las cerradas.
+   2. El alto se despliega. Se anima grid-template-rows de 0fr a 1fr porque height no se puede animar
+      hasta auto; con la grilla el navegador calcula el alto real del texto, sea de una linea o de tres.
+      El hijo directo (.faq-inner) necesita overflow hidden y min-height 0 para poder quedar en cero.
+   3. El texto aparece bajando un poco y saliendo de un blur, un toque despues de que arranca el alto,
+      para que no se vea apretado mientras la card todavia esta creciendo.
+   4. El + gira media vuelta y su palito vertical se acuesta, asi termina siendo un menos.
+   Al cerrar el texto se va rapido y sin delay, y despues termina de cerrarse el alto. */
+.rb .faq-item { transition: var(--t), box-shadow 0.5s var(--expo); }
+.rb .faq-item[data-open] { background: #fff; box-shadow: 0 18px 44px rgba(22, 22, 22, 0.07); }
+
+.rb .faq-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.6s var(--expo);
+}
+.rb .faq-item[data-open] .faq-body { grid-template-rows: 1fr; }
+.rb .faq-inner { overflow: hidden; min-height: 0; }
+.rb .faq-a {
+  opacity: 0;
+  translate: 0 -10px;
+  filter: blur(4px);
+  transition: opacity 0.2s ease, translate 0.3s var(--expo), filter 0.2s ease;
+}
+.rb .faq-item[data-open] .faq-a {
+  opacity: 1;
+  translate: 0 0;
+  filter: blur(0);
+  transition-duration: 0.5s, 0.7s, 0.5s;
+  transition-delay: 0.12s;
+}
+
+/* La pregunta se corre unos px a la derecha al pasar el mouse, como invitando a tocarla. */
+.rb .faq-q-text { transition: translate 0.4s var(--expo); }
+@media (hover: hover) {
+  .rb .faq-q:hover .faq-q-text { translate: 4px 0; }
+}
+
+/* El icono son dos palitos hechos con pseudo elementos sobre un circulo de 48px. El ::after es el
+   vertical (va girado 90 grados); al abrir el circulo gira 180 y el ::after vuelve a 0, o sea que
+   queda acostado arriba del otro y se ve un menos. El circulo pasa de gris claro a grafito. */
+.rb .faq-icon {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mist);
+  color: var(--ink);
+  transition: background-color 0.35s ease, color 0.35s ease, rotate 0.6s var(--expo), scale 0.25s var(--ease);
+}
+.rb .faq-icon::before,
+.rb .faq-icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  margin: -1px 0 0 -7px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: rotate 0.6s var(--expo);
+}
+.rb .faq-icon::after { rotate: 90deg; }
+.rb .faq-item[data-open] .faq-icon { background: var(--ink); color: var(--paper); rotate: 180deg; }
+.rb .faq-item[data-open] .faq-icon::after { rotate: 0deg; }
+@media (hover: hover) {
+  .rb .faq-item:not([data-open]) .faq-q:hover .faq-icon { background: var(--stone); }
+}
+.rb .faq-q:active .faq-icon { scale: 0.9; }
+
+/* Los botones se hunden un poquito al apretarlos. */
+.rb .btn { transition: var(--t), scale 0.25s var(--ease); }
+.rb .btn:active { scale: 0.97; }

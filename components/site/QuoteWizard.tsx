@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { branches } from "@/lib/site";
+import { FUELS } from "@/lib/vehicle/options";
 import { ArrowIcon, CheckIcon } from "./icons";
 import Select from "./Select";
 
@@ -90,11 +91,11 @@ export default function QuoteWizard() {
   }
 
   return (
-    <div id="cotizador" className="flex min-w-0 flex-1 scroll-mt-24 flex-col gap-7 rounded-[28px] bg-white p-5 lg:gap-8 lg:rounded-[32px] lg:p-10" style={{ boxShadow: "0 1px 0 var(--stone)" }}>
+    <div id="cotizador" data-r="up" className="flex min-w-0 flex-1 scroll-mt-24 flex-col gap-7 rounded-[28px] bg-white p-5 lg:gap-8 lg:rounded-[32px] lg:p-10" style={{ boxShadow: "0 1px 0 var(--stone)" }}>
       <div className="flex flex-col gap-3.5">
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="text-[24px] tracking-[-0.04em] lg:text-[30px]">{TITLES[step - 1]}</h2>
-          <span className="mono mut whitespace-nowrap text-[13px]">{step < 4 ? `Paso ${step} de 3` : "Enviado"}</span>
+          <span className="num mut whitespace-nowrap text-[13px]">{step < 4 ? `Paso ${step} de 3` : "Enviado"}</span>
         </div>
         <ol aria-label="Progreso" className="grid grid-cols-3 gap-1.5">
           {STEPS.map((label, i) => (
@@ -120,7 +121,7 @@ export default function QuoteWizard() {
             <input className="input" inputMode="numeric" placeholder="45.000" value={f.km} onChange={(e) => set("km", e.target.value.replace(/[^\d.]/g, ""))} aria-invalid={invalid("km")} />
           </label>
           <label className="field"><span>Combustible</span>
-            <Select value={f.fuel} onChange={(v) => set("fuel", v)} options={["Nafta", "Diésel", "GNC", "Híbrido"]} />
+            <Select value={f.fuel} onChange={(v) => set("fuel", v)} options={FUELS.map((o) => o.label)} />
           </label>
           <label className="field"><span>Transmisión</span>
             <Select value={f.gearbox} onChange={(v) => set("gearbox", v)} options={["Manual", "Automática"]} />
@@ -169,9 +170,9 @@ export default function QuoteWizard() {
 
       {step === 4 && (
         <div className="flex flex-col items-start gap-4">
-          <span className="flex h-[60px] w-[60px] items-center justify-center rounded-full" style={{ background: "var(--ink)", color: "var(--paper)" }}><CheckIcon size={26} /></span>
+          <span className="step-dot flex h-[60px] w-[60px] items-center justify-center rounded-full"><CheckIcon size={26} /></span>
           <p className="mut max-w-[560px] text-[16px] leading-relaxed lg:text-[17px]">
-            Un tasador te escribe por WhatsApp en menos de [2 horas hábiles] con un rango de precio para tu {f.brand} y para coordinar la revisión.
+            Un tasador te escribe por WhatsApp en menos de <strong className="font-semibold" style={{ color: "var(--ink)" }}>2 horas hábiles</strong> con un rango de precio para tu {f.brand} y para coordinar la revisión.
           </p>
           <div className="flex flex-wrap gap-2.5">
             <Link href="/vehicles" className="btn go">Mirar el stock<span className="arrow"><ArrowIcon /></span></Link>
@@ -190,7 +191,7 @@ export default function QuoteWizard() {
           ) : (
             <span className="mut text-[14px]">Tarda menos de 2 minutos</span>
           )}
-          <button type="button" className="btn go" onClick={next} disabled={sending}>
+          <button type="button" className="btn acc go" onClick={next} disabled={sending}>
             {step === 3 ? (sending ? "Enviando…" : "Enviar") : "Continuar"}
             <span className="arrow"><ArrowIcon /></span>
           </button>

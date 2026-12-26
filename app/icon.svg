@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- Favicon con el simbolo Reflejo, invertido (grafito con R clara) para que se vea en pestañas claras y oscuras. Mismo dibujo que Mark en components/site/icons.tsx -->
+  <rect width="120" height="120" rx="30" fill="#161616"/>
+  <g fill="#f5f5f2">
+    <rect x="40" y="14" width="10" height="42"/>
+    <path d="M40 14H62A15 15 0 0 1 62 44H45V34H62A5 5 0 0 0 62 24H40Z"/>
+    <path d="M56.5 42.5L63.5 35.5L84.1 56H69.9Z"/>
+    <rect x="22" y="59" width="76" height="2"/>
+  </g>
+  <g fill="#f5f5f2" opacity="0.42" transform="translate(0 120) scale(1 -1)">
+    <rect x="40" y="14" width="10" height="42"/>
+    <path d="M40 14H62A15 15 0 0 1 62 44H45V34H62A5 5 0 0 0 62 24H40Z"/>
+    <path d="M56.5 42.5L63.5 35.5L84.1 56H69.9Z"/>
+  </g>
+  <g fill="#161616">
+    <rect x="34" y="69" width="56" height="3"/>
+    <rect x="34" y="76.5" width="56" height="3.5"/>
+    <rect x="34" y="84" width="56" height="4"/>
+    <rect x="34" y="91.5" width="56" height="4.5"/>
+    <rect x="34" y="99" width="56" height="4.5"/>
+  </g>
+</svg>

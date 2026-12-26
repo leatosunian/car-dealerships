@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { branches, site } from "@/lib/site";
+import { Mark } from "./icons";
 
 function IllustrativeMap({ name }: { name: string }) {
   return (
@@ -19,7 +20,7 @@ function IllustrativeMap({ name }: { name: string }) {
       </svg>
       <span className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-full flex-col items-center">
         <span className="flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full px-4 text-[14px] font-medium" style={{ background: "var(--ink)", color: "var(--paper)", boxShadow: "0 10px 24px rgba(0,0,0,0.2)" }}>
-          <span className="flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-bold" style={{ background: "var(--paper)", color: "var(--ink)" }}>{site.monogram}</span>
+          <Mark size={24} radius={8} />
           {site.name} {name}
         </span>
         <span className="h-4 w-0.5" style={{ background: "var(--ink)" }} />
@@ -34,7 +35,7 @@ export default function BranchTabs() {
   const cur = branches[i];
 
   return (
-    <div className="flex flex-col gap-2.5 lg:flex-row lg:items-stretch lg:gap-5">
+    <div data-r="up" className="flex flex-col gap-2.5 lg:flex-row lg:items-stretch lg:gap-5">
       <div role="tablist" aria-label="Sucursales" className="flex gap-1 rounded-full bg-[var(--stone)] p-1 lg:w-[400px] lg:flex-none lg:flex-col lg:gap-2.5 lg:rounded-none lg:bg-transparent lg:p-0">
         {branches.map((b, j) => {
           const on = i === j;
@@ -65,12 +66,12 @@ export default function BranchTabs() {
           <div className="flex flex-col gap-2">
             <span className="mut text-[13.5px]">Horarios</span>
             {cur.hours.map((h) => (
-              <span key={h.d} className="flex justify-between text-[15px]"><span>{h.d}</span><span className="mono text-[13.5px]">{h.h}</span></span>
+              <span key={h.d} className="flex justify-between text-[15px]"><span>{h.d}</span><span className="num text-[13.5px]">{h.h}</span></span>
             ))}
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="mut text-[13.5px]">Teléfono</span>
-            <span className="mono text-[15px]">{cur.tel}</span>
+            <span className="num text-[15px]">{cur.tel}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {cur.services.map((s) => (
