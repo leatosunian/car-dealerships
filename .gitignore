@@ -34,3 +34,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# copias de la base que guarda scripts/migrate-vehicles.ts (tienen datos de clientes)
+/backups

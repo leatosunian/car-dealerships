@@ -1,89 +1,25 @@
-import { Document, model, Schema, models } from "mongoose";
-import { v4 as uuidv4 } from "uuid";
+import { Document, model, Schema, models, deleteModel } from "mongoose";
 
 export interface ICar extends Document {
   name: string;
   year: number;
   kilometers: number;
   motor: string;
-  type:
-  | "BIKE"
-  | "CAR"
-  | "QUAD"
-  | "UTV"
-  | "TRUCK"
-  | "PICKUP"
-  | "UTILITARY"
-  | "SUV"
-  | "VAN"
-  | "MINIVAN"
-  | "CONVERTIBLE"
-  | "COUPE"
-  | "HATCHBACK"
-  | "SEDAN"
-  | "WAGON"
-  | "CABRIO"
-  | "MOTORHOME"
-  | "ATV"
-  | "SCOOTER";
+  // type, gas, gearbox, drive, color, condition y generalCondition guardan el value de las
+  // listas de lib/vehicle/options.ts. Los nombres para mostrar tambien salen de ahi.
+  type: string;
   price: number;
   currency: "ARS" | "USD";
-  brand:
-  | "Audi"
-  | "Chevrolet"
-  | "Citroen"
-  | "Fiat"
-  | "Ford"
-  | "Volkswagen"
-  | "Nissan"
-  | "Jeep"
-  | "Mini"
-  | "Honda"
-  | "Porsche"
-  | "Peugeot"
-  | "Renault"
-  | "Mercedes-Benz"
-  | "BMW"
-  | "Dodge"
-  | "Chery"
-  | "Land Rover"
-  | "Toyota"
-  | "Suzuki"
-  | "Chrysler"
-  | "Harley Davidson"
-  | "Opel"
-  | "Hyundai"
-  | "Kia"
-  | "KTM"
-  | "Benelli"
-  | "Yamaha"
-  | "Alfa Romeo"
-  | "Aston Martin"
-  | "Bentley"
-  | "Cadillac"
-  | "Ferrari"
-  | "GMC"
-  | "Hummer"
-  | "Jaguar"
-  | "Lamborghini"
-  | "Lancia"
-  | "Lexus"
-  | "Lincoln"
-  | "Lotus"
-  | "Maserati"
-  | "Mazda"
-  | "Mitsubishi"
-  | "RAM"
-  | "Rover"
-  | "Seat"
-  | "Subaru"
-  | "Tesla"
-  | "Volvo";
+  brand: string;
   modelName: string;
+  // La version comercial, por ejemplo "XEI 2.0". Mercado Libre la exige para publicar.
+  version?: string;
+  condition?: "NEW" | "USED";
+  color?: string;
   status: "RESERVED" | "SOLD" | "AVAILABLE" | "OPORTUNIDAD";
-  gearbox: "AUTOMATIC" | "MANUAL";
-  doors: "2P" | "3P" | "4P" | "5P" | "6P";
-  gas: "GNC" | "DIESEL" | "NAFTA";
+  gearbox: string;
+  doors: string;
+  gas: string;
   show: boolean;
   description: string;
   uuid: string;
@@ -93,16 +29,29 @@ export interface ICar extends Document {
   branchAddress?: string;
   createdAt?: Date | undefined;
   generalCondition: string;
-  lastestService: string;
-  VTVExpDate: string;
+  // Las fechas de mes y año son texto "2027-03". El por que esta en lib/vehicle/month.ts.
+  serviceKm?: number;
+  serviceDate?: string;
+  vtvExpires?: string;
   hasVTV: boolean;
   ownerNumber: number;
   timingBelt: number;
   tireConditionBack: number;
   tireConditionFront: number;
   drive: string;
-  battery: string,
+  batteryDate?: string;
   paintDetails: string;
+  // Ids del catalogo de lib/vehicle/equipment.ts, y en extras lo que no esta en el catalogo.
+  equipment: string[];
+  extras: string[];
+  acceptsTradeIn?: boolean;
+  financing?: boolean;
+  // Anticipo minimo para financiar, en la misma moneda que el precio.
+  downPayment?: number;
+  // Datos internos. Nunca van a la web: lib/cars.ts elige uno por uno los que si salen.
+  licensePlate?: string;
+  vinLast6?: string;
+  internalNotes?: string;
 }
 
 const carSchema: Schema = new Schema<ICar>(
@@ -164,6 +113,18 @@ const carSchema: Schema = new Schema<ICar>(
       type: String,
       required: true,
     },
+    version: {
+      type: String,
+      required: false,
+    },
+    condition: {
+      type: String,
+      required: false,
+    },
+    color: {
+      type: String,
+      required: false,
+    },
     status: {
       type: String,
       required: false,
@@ -197,11 +158,15 @@ const carSchema: Schema = new Schema<ICar>(
       type: String,
       required: false,
     },
-    lastestService: {
+    serviceKm: {
+      type: Number,
+      required: false,
+    },
+    serviceDate: {
       type: String,
       required: false,
     },
-    VTVExpDate: {
+    vtvExpires: {
       type: String,
       required: false,
     },
@@ -229,11 +194,45 @@ const carSchema: Schema = new Schema<ICar>(
       type: String,
       required: false,
     },
-    battery: {
+    batteryDate: {
       type: String,
       required: false,
     },
     paintDetails: {
+      type: String,
+      required: false,
+    },
+    equipment: {
+      type: [String],
+      default: [],
+    },
+    extras: {
+      type: [String],
+      default: [],
+    },
+    acceptsTradeIn: {
+      type: Boolean,
+      required: false,
+      default: true,
+    },
+    financing: {
+      type: Boolean,
+      required: false,
+      default: true,
+    },
+    downPayment: {
+      type: Number,
+      required: false,
+    },
+    licensePlate: {
+      type: String,
+      required: false,
+    },
+    vinLast6: {
+      type: String,
+      required: false,
+    },
+    internalNotes: {
       type: String,
       required: false,
     },
@@ -244,6 +243,11 @@ const carSchema: Schema = new Schema<ICar>(
   }
 );
 
+// Mismo truco que en carimage.ts: en desarrollo el modelo queda guardado entre recargas, y uno
+// viejo descartaria los campos nuevos sin avisar. Si no conoce equipment, se vuelve a crear.
+if (models.cars && !models.cars.schema.path("equipment")) {
+  deleteModel("cars");
+}
 const CarModel = models.cars || model("cars", carSchema);
 
 export default CarModel;
