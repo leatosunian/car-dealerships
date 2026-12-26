@@ -2,11 +2,16 @@ import LeadModel from "@/app/models/lead";
 import TaskModel from "@/app/models/task";
 import connectDB from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
+import { fail } from "@/lib/api-error";
+import { requireSession } from "@/lib/session";
 
 export async function GET(
   request: NextRequest,
   props: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
 
@@ -14,7 +19,7 @@ export async function GET(
     const task = await TaskModel.findOne({ _id: params.id });
     return NextResponse.json({ msg: "TASK_GET", task });
   } catch (error) {
-    return NextResponse.json({ msg: "GET_TASK_ERROR" });
+    return fail("GET_TASK_ERROR", error);
   }
 }
 
@@ -22,6 +27,9 @@ export async function PUT(
   request: NextRequest,
   props: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
   const data = await request.json();
@@ -37,7 +45,7 @@ export async function PUT(
 
     return NextResponse.json({ msg: "TASK_EDITED", editedTask });
   } catch (error) {
-    return NextResponse.json({ msg: "EDIT_TASK_ERROR" });
+    return fail("EDIT_TASK_ERROR", error);
   }
 }
 
@@ -45,6 +53,9 @@ export async function DELETE(
   request: NextRequest,
   props: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
 
@@ -75,6 +86,6 @@ export async function DELETE(
 
     return NextResponse.json({ msg: "TASK_DELETED" });
   } catch (error) {
-    return NextResponse.json({ msg: "DELETE_TASK_ERROR" });
+    return fail("DELETE_TASK_ERROR", error);
   }
 }

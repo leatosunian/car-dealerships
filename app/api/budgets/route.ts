@@ -5,8 +5,12 @@ import BudgetBonifModel from "@/app/models/budgetbonif";
 import connectDB from "@/lib/db";
 import TaskModel from "@/app/models/task";
 import LeadModel from "@/app/models/lead";
+import { requireSession } from "@/lib/session";
 
 export async function POST(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
   try {
     const data = await request.json();

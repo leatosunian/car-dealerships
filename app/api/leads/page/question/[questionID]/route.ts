@@ -1,11 +1,16 @@
 import PageLeadModel from "@/app/models/pagelead";
 import connectDB from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
+import { fail } from "@/lib/api-error";
+import { requireSession } from "@/lib/session";
 
 export async function PUT(
   request: NextRequest,
   props: { params: Promise<{ questionID: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
   const data = await request.json();
@@ -19,7 +24,7 @@ export async function PUT(
     );
     return NextResponse.json({ msg: "QUESTION_UPDATED", updatedQuestion });
   } catch (error) {
-    return NextResponse.json({ msg: "QUESTION_UPDATE_ERROR" });
+    return fail("QUESTION_UPDATE_ERROR", error);
   }
 }
 
@@ -27,6 +32,9 @@ export async function GET(
   request: NextRequest,
   props: { params: Promise<{ questionID: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
 
@@ -41,6 +49,6 @@ export async function GET(
       asignedQuestions,
     });
   } catch (error) {
-    return NextResponse.json({ msg: "QUESTIONS_GET_ERROR" });
+    return fail("QUESTIONS_GET_ERROR", error);
   }
 }

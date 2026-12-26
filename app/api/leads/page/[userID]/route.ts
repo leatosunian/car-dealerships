@@ -1,8 +1,13 @@
 import PageLeadModel from "@/app/models/pagelead";
 import connectDB from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
+import { fail } from "@/lib/api-error";
+import { requireSession } from "@/lib/session";
 
 export async function POST(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
   const data = await request.json();
   console.log(data);
@@ -13,7 +18,7 @@ export async function POST(request: NextRequest) {
     const newLead = await PageLeadModel.create(data);
     return NextResponse.json({ msg: "LEAD_CREATED", newLead });
   } catch (error) {
-    return NextResponse.json({ msg: "LEAD_CREATION_ERROR" });
+    return fail("LEAD_CREATION_ERROR", error);
   }
 }
 
@@ -21,6 +26,9 @@ export async function GET(
   request: NextRequest,
   props: { params: Promise<{ userID: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
 
@@ -35,6 +43,6 @@ export async function GET(
       asignedQuestions,
     });
   } catch (error) {
-    return NextResponse.json({ msg: "QUESTIONS_GET_ERROR" });
+    return fail("QUESTIONS_GET_ERROR", error);
   }
 }

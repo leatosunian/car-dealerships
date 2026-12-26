@@ -3,11 +3,16 @@ import { v2 as cloudinary } from "cloudinary";
 import LeadVehiclesModel from "@/app/models/leadvehicles";
 import connectDB from "@/lib/db";
 import crypto from "crypto";
+import { fail } from "@/lib/api-error";
+import { requireSession } from "@/lib/session";
 
 export async function PUT(
   request: NextRequest,
   props: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
   try {
@@ -50,7 +55,7 @@ export async function PUT(
           updateLeadVehicleImage,
         });
       } catch (error) {
-        return NextResponse.json({ msg: "LEAD_VEHICLE_UPLOAD_THUMB_ERROR" });
+        return fail("LEAD_VEHICLE_UPLOAD_THUMB_ERROR", error);
       }
     }
 

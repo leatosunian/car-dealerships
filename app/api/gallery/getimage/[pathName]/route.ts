@@ -4,11 +4,15 @@ import fs from "fs";
 import CarImageModel from "@/app/models/carimage";
 import connectDB from "@/lib/db";
 import { v2 as cloudinary } from "cloudinary";
+import { requireSession } from "@/lib/session";
 
 export async function DELETE(
   request: NextRequest,
   props: { params: Promise<{ pathName: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
   console.log(params);
@@ -39,10 +43,15 @@ export async function GET(
   req: NextRequest,
   props: { params: Promise<{ pathName: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
   try {
-    const { pathName } = params;
+    // basename se queda solo con el nombre del archivo. Sin esto, pidiendo algo como
+    // ../../.env.local se podia salir de la carpeta de fotos y leer cualquier archivo del servidor.
+    const pathName = path.basename(params.pathName);
     // Verificar la ruta completa donde se suben los archivos
     const filePath = path.join(process.cwd(), `uploads/carGallery/${pathName}`);
     console.log("Buscando el archivo en:", filePath);

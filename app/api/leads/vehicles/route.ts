@@ -3,8 +3,13 @@ import LeadVehiclesModel from "@/app/models/leadvehicles";
 import connectDB from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
+import { fail } from "@/lib/api-error";
+import { requireSession } from "@/lib/session";
 
 export async function POST(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
   const data = await request.formData();
   cloudinary.config({
@@ -55,7 +60,7 @@ export async function POST(request: NextRequest) {
 
       leadVehicleImagePath = cloudinaryResponse.secure_url;
     } catch (error) {
-      return NextResponse.json({ msg: "LEAD_VEHICLE_UPLOAD_THUMB_ERROR" });
+      return fail("LEAD_VEHICLE_UPLOAD_THUMB_ERROR", error);
     }
   }
 
@@ -87,23 +92,29 @@ export async function POST(request: NextRequest) {
       newLeadVehicles,
     });
   } catch (error) {
-    return NextResponse.json({ msg: "LEAD_VEHICLES_CREATION_ERROR" });
+    return fail("LEAD_VEHICLES_CREATION_ERROR", error);
   }
 
 }
 
 export async function GET(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
 
   try {
     const leads = await LeadVehiclesModel.find();
     return NextResponse.json({ msg: "LEAD_GET", leads });
   } catch (error) {
-    return NextResponse.json({ msg: "GET_LEAD_ERROR" });
+    return fail("GET_LEAD_ERROR", error);
   }
 }
 
 export async function PUT(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
   const data = await request.json();
   delete data.interestedIn
@@ -119,11 +130,14 @@ export async function PUT(request: NextRequest) {
     );
     return NextResponse.json({ msg: "LEAD_EDITED", editedLead });
   } catch (error) {
-    return NextResponse.json({ msg: "EDIT_LEAD_ERROR" });
+    return fail("EDIT_LEAD_ERROR", error);
   }
 }
 
 export async function DELETE(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
   const data = await request.json();
   console.log(data);
@@ -132,6 +146,6 @@ export async function DELETE(request: NextRequest) {
     await LeadVehiclesModel.findByIdAndDelete(data);
     return NextResponse.json({ msg: "LEAD_DELETED" });
   } catch (error) {
-    return NextResponse.json({ msg: "DELETE_LEAD_ERROR" });
+    return fail("DELETE_LEAD_ERROR", error);
   }
 }

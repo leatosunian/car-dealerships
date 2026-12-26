@@ -2,8 +2,13 @@ import LeadModel from "@/app/models/lead";
 import connectDB from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { SortOrder } from "mongoose";
+import { fail } from "@/lib/api-error";
+import { requireSession } from "@/lib/session";
 
 export async function POST(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
   console.log("Conexión a DB exitosa");
   const data = await request.json();
@@ -25,12 +30,14 @@ export async function POST(request: NextRequest) {
     console.log('newlead:', newLead);
     return NextResponse.json({ msg: "LEAD_CREATED", newLead });
   } catch (error) {
-    console.error("Error al crear lead:", error);
-    return NextResponse.json({ msg: "LEAD_CREATION_ERROR" });
+    return fail("LEAD_CREATION_ERROR", error);
   }
 }
 
 export async function GET(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
 
   const { searchParams } = new URL(request.url);
@@ -70,11 +77,14 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ msg: "LEAD_GET", leads, total });
   } catch (error) {
-    return NextResponse.json({ msg: "GET_LEAD_ERROR", error }, { status: 500 });
+    return fail("GET_LEAD_ERROR", error);
   }
 }
 
 export async function PUT(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
   const data = await request.json();
   console.log(data);
@@ -87,11 +97,14 @@ export async function PUT(request: NextRequest) {
     );
     return NextResponse.json({ msg: "LEAD_EDITED", editedLead });
   } catch (error) {
-    return NextResponse.json({ msg: "EDIT_LEAD_ERROR" });
+    return fail("EDIT_LEAD_ERROR", error);
   }
 }
 
 export async function DELETE(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
   const data = await request.json();
   console.log(data);
@@ -100,6 +113,6 @@ export async function DELETE(request: NextRequest) {
     await LeadModel.findByIdAndDelete(data);
     return NextResponse.json({ msg: "LEAD_DELETED" });
   } catch (error) {
-    return NextResponse.json({ msg: "DELETE_LEAD_ERROR" });
+    return fail("DELETE_LEAD_ERROR", error);
   }
 }

@@ -4,9 +4,13 @@ import { mkdir, writeFile } from "fs/promises";
 import { NextRequest, NextResponse } from "next/server";
 import path from "path";
 import fs from "fs";
+import { requireSession } from "@/lib/session";
 
 // SAVE GALLERY IMAGES
 export async function POST(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   try {
     const data = await request.formData();
     const carID = data.get("carID") as string;

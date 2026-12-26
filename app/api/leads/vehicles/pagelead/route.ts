@@ -3,8 +3,13 @@ import LeadVehiclesModel from "@/app/models/leadvehicles";
 import connectDB from "@/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
+import { fail } from "@/lib/api-error";
+import { requireSession } from "@/lib/session";
 
 export async function POST(request: NextRequest) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   await connectDB();
   const data = await request.json();
   // save lead vehicles data
@@ -16,6 +21,6 @@ export async function POST(request: NextRequest) {
       newLeadVehicles,
     });
   } catch (error) {
-    return NextResponse.json({ msg: "LEAD_VEHICLES_CREATION_ERROR" });
+    return fail("LEAD_VEHICLES_CREATION_ERROR", error);
   }
 }

@@ -5,18 +5,24 @@ import LeadVehiclesModel from "@/app/models/leadvehicles";
 import CarModel from "@/app/models/car";
 import TaskModel from "@/app/models/task";
 import AdminModel from "@/app/models/admin";
+import { fail } from "@/lib/api-error";
+import { requireSession } from "@/lib/session";
 
 // GET LEAD BY UUID
 export async function GET(
   request: NextRequest,
   props: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
   try {
     //console.log('params', params.id);
 
     const lead = await LeadModel.findOne({ _id: params.id });
+    if (!lead) return NextResponse.json({ msg: "LEAD_NOT_FOUND" }, { status: 404 });
     let intInVehicle: any = {};
     //console.log('lead', lead);
 
@@ -42,8 +48,7 @@ export async function GET(
       seller,
     });
   } catch (error) {
-    console.error("ERROR_GET_LEAD", error);
-    return NextResponse.json({ msg: "ERROR_GET_LEAD" });
+    return fail("ERROR_GET_LEAD", error);
   }
 }
 
@@ -52,6 +57,9 @@ export async function DELETE(
   request: NextRequest,
   props: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
 
@@ -67,11 +75,9 @@ export async function DELETE(
     console.log("leadVehiclesDeleted", leadVehiclesDeleted);
     console.log("leadTasksDeleted", leadTasksDeleted);
 
-    return NextResponse.json({ msg: "CAR_DELETED" });
+    return NextResponse.json({ msg: "LEAD_DELETED" });
   } catch (error) {
-    console.log("error deleted");
-
-    return NextResponse.json({ msg: "ERROR_DELETE_CAR" });
+    return fail("ERROR_DELETE_LEAD", error);
   }
 }
 
@@ -80,6 +86,9 @@ export async function PUT(
   request: NextRequest,
   props: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession();
+  if (denied) return denied;
+
   const params = await props.params;
   await connectDB();
   const { id } = params;
@@ -95,6 +104,6 @@ export async function PUT(
     });
     return NextResponse.json(updatedLead);
   } catch (error) {
-    return NextResponse.json({ msg: "ERROR_EDIT_LEAD" });
+    return fail("ERROR_EDIT_LEAD", error);
   }
 }

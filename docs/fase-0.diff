@@ -1,0 +1,1969 @@
+diff --git a/app/admin/dashboard/branches/page.tsx b/app/admin/dashboard/branches/page.tsx
+index f8e3b3e..60d3cb6 100644
+--- a/app/admin/dashboard/branches/page.tsx
++++ b/app/admin/dashboard/branches/page.tsx
+@@ -1,3 +1,4 @@
+ "use client";
++import { readJson } from "@/lib/read-json";
+ import { PageHeader, TableSkeleton } from "@/components/admin/grafito/ui";
+ import { Plus } from "lucide-react";
+@@ -56,5 +57,5 @@ const BranchesPage = () => {
+         method: "POST",
+         body: JSON.stringify(values),
+-      }).then((response) => response.json());
++      }).then(readJson);
+       setLoading(false);
+       toast({ description: "¡Nueva sucursal creada!", variant: "default" });
+diff --git a/app/admin/dashboard/employees/page.tsx b/app/admin/dashboard/employees/page.tsx
+index 1e4824f..6ce7cdd 100644
+--- a/app/admin/dashboard/employees/page.tsx
++++ b/app/admin/dashboard/employees/page.tsx
+@@ -1,3 +1,4 @@
+ "use client";
++import { readJson } from "@/lib/read-json";
+ import { PageHeader } from "@/components/admin/grafito/ui";
+ import { Plus } from "lucide-react";
+@@ -69,5 +70,5 @@ const EmployeesPage = () => {
+         method: "GET",
+         cache: "no-store",
+-      }).then((response) => response.json());
++      }).then(readJson);
+       console.log(employeesFetch);
+ 
+@@ -79,5 +80,4 @@ const EmployeesPage = () => {
+   // ADD NEW EMPLOYEE FUNCTION
+   async function onSubmit(values: any) {
+-    console.log(values);
+     values.uuid = uuidv4();
+     setOpenCreateDialog(false);
+@@ -87,5 +87,5 @@ const EmployeesPage = () => {
+         method: "POST",
+         body: JSON.stringify(values),
+-      }).then((response) => response.json());
++      }).then(readJson);
+       console.log(newEmployee);
+       getEmployees();
+diff --git a/app/admin/dashboard/stock/page.tsx b/app/admin/dashboard/stock/page.tsx
+index f752b95..c10efbe 100644
+--- a/app/admin/dashboard/stock/page.tsx
++++ b/app/admin/dashboard/stock/page.tsx
+@@ -5,4 +5,6 @@ import { Metadata } from "next";
+ import { Plus } from "lucide-react";
+ import { PageHeader } from "@/components/admin/grafito/ui";
++import CarModel from "@/app/models/car";
++import connectDB from "@/lib/db";
+ 
+ export const metadata: Metadata = {
+@@ -10,15 +12,20 @@ export const metadata: Metadata = {
+ };
+ 
++// Sin esto Next arma la pagina una sola vez, al compilar, y el stock quedaria congelado.
++export const dynamic = "force-dynamic";
++
+ // La lista se trae en el servidor. Mientras tanto Next muestra stock/loading.tsx,
+ // que es una tabla fantasma con la misma forma que esta.
++// Se lee directo de Mongo y no con un fetch a /api/cars: ese pedido sale del servidor sin la
++// cookie de la persona, asi que la API lo rechazaria por no tener sesion.
+ async function getCars() {
+   try {
+-    const carsFetch = await fetch(`${process.env.NEXTAUTH_URL}/api/cars`, {
+-      method: "GET",
+-      cache: "no-store",
+-    });
+-    const cars = await carsFetch.json();
+-    return Array.isArray(cars) ? cars : [];
++    await connectDB();
++    const cars = await CarModel.find().sort({ createdAt: -1 }).lean();
++    // CarList corre en el navegador y Next no le deja pasar ObjectId ni Date. Con esta vuelta
++    // quedan como texto, igual que cuando llegaban por la API.
++    return JSON.parse(JSON.stringify(cars));
+   } catch (error) {
++    console.error("ERROR_GET_STOCK", error);
+     return [];
+   }
+diff --git a/app/api/auth/[...nextauth]/route.ts b/app/api/auth/[...nextauth]/route.ts
+index 0e21f66..7b38c1b 100644
+--- a/app/api/auth/[...nextauth]/route.ts
++++ b/app/api/auth/[...nextauth]/route.ts
+@@ -1,65 +1,6 @@
+ import NextAuth from "next-auth";
+-import CredentialsProvider from "next-auth/providers/credentials";
+-import connectDB from "@/lib/db";
+-import AdminModel from "@/app/models/admin";
++import { authOptions } from "@/lib/auth";
+ 
+-export interface IAdminSession {
+-  name: string;
+-  surname: string;
+-  username: string;
+-  uuid: string;
+-  role: "ADMIN" | "EMPLOYEE";
+-}
+-
+-const handler = NextAuth({
+-  providers: [
+-    CredentialsProvider({
+-      name: "credentials",
+-      credentials: {
+-        username: { label: "Username", type: "text", placeholder: "jsmith" },
+-        password: { label: "Password", type: "password" },
+-      },
+-      async authorize(credentials, req) {
+-        /*const user = {
+-          id: "66b0fc775404edd759c00859",
+-          username: "leatosunian",
+-          role: "ADMIN",
+-          uuid: "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+-          name: "Leandro",
+-          surname: "Tosunian",
+-        };*/
+-        try {
+-          await connectDB();
+-          const userExists = await AdminModel.findOne({
+-            username: credentials?.username,
+-          }).select("+password");
+-          if (!userExists) {
+-            throw new Error("USER_NOT_FOUND");
+-          }
+-          if (credentials?.password !== userExists.password) {
+-            throw new Error("WRONG_PASSWORD");
+-          }
+-          return userExists;
+-        } catch (error) {
+-          return null;
+-        }
+-      },
+-    }),
+-  ],
+-  callbacks: {
+-    jwt({ token, user }) {
+-      if (user) token.user = user;
+-      return token;
+-    },
+-    session({ session, token }) {
+-      session.user = token.user as IAdminSession;
+-      //console.log(session, token);
+-      return session;
+-    },
+-  },
+-  pages: {
+-    signIn: '/admin/login'
+-  }
+-});
++const handler = NextAuth(authOptions);
+ 
+ export { handler as GET, handler as POST };
+diff --git a/app/api/branches/route.ts b/app/api/branches/route.ts
+index 24de9f0..22ef10d 100644
+--- a/app/api/branches/route.ts
++++ b/app/api/branches/route.ts
+@@ -2,6 +2,11 @@ import BranchModel from "@/app/models/branch";
+ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession("ADMIN");
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -10,9 +15,12 @@ export async function POST(request: NextRequest) {
+     return NextResponse.json({ msg: "BRANCH_CREATED", newBranch });
+   } catch (error) {
+-    return NextResponse.json({ msg: "BRANCH_CREATION_ERROR" });
++    return fail("BRANCH_CREATION_ERROR", error);
+   }
+ }
+ 
+ export async function GET(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+ 
+@@ -21,9 +29,12 @@ export async function GET(request: NextRequest) {
+     return NextResponse.json({ msg: "BRANCHES_GET", branches });
+   } catch (error) {
+-    return NextResponse.json({ msg: "GET_BRANCH_ERROR" });
++    return fail("GET_BRANCH_ERROR", error);
+   }
+ }
+ 
+ export async function PUT(request: NextRequest) {
++  const denied = await requireSession("ADMIN");
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -38,9 +49,12 @@ export async function PUT(request: NextRequest) {
+     return NextResponse.json({ msg: "BRANCH_EDITED", editedBranch });
+   } catch (error) {
+-    return NextResponse.json({ msg: "EDIT_BRANCH_ERROR" });
++    return fail("EDIT_BRANCH_ERROR", error);
+   }
+ }
+ 
+ export async function DELETE(request: NextRequest) {
++  const denied = await requireSession("ADMIN");
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -51,5 +65,5 @@ export async function DELETE(request: NextRequest) {
+     return NextResponse.json({ msg: "BRANCH_DELETED" });
+   } catch (error) {
+-    return NextResponse.json({ msg: "DELETE_BRANCH_ERROR" });
++    return fail("DELETE_BRANCH_ERROR", error);
+   }
+ }
+diff --git a/app/api/budgets/[budgetID]/route.ts b/app/api/budgets/[budgetID]/route.ts
+index bf615e4..4ef32b2 100644
+--- a/app/api/budgets/[budgetID]/route.ts
++++ b/app/api/budgets/[budgetID]/route.ts
+@@ -6,4 +6,6 @@ import connectDB from "@/lib/db";
+ import LeadModel from "@/app/models/lead";
+ import TaskModel from "@/app/models/task";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ // get budget by ID
+@@ -12,4 +14,7 @@ export async function GET(
+   props: { params: Promise<{ budgetID: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -20,5 +25,5 @@ export async function GET(
+     return NextResponse.json({msg: 'BUDGET_GET', budget, budgetBonifs});
+   } catch (error) {
+-    return NextResponse.json({ msg: "ERROR_GET_BUDGETS" });
++    return fail("ERROR_GET_BUDGETS", error);
+   }
+ }
+diff --git a/app/api/budgets/lead/[leadID]/route.ts b/app/api/budgets/lead/[leadID]/route.ts
+index cea2c15..77e22ae 100644
+--- a/app/api/budgets/lead/[leadID]/route.ts
++++ b/app/api/budgets/lead/[leadID]/route.ts
+@@ -4,4 +4,6 @@ import BudgetModel from "@/app/models/budget";
+ import BudgetBonifModel from "@/app/models/budgetbonif";
+ import connectDB from "@/lib/db";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ // get budgets only by leadID
+@@ -10,4 +12,7 @@ export async function GET(
+   props: { params: Promise<{ leadID: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -16,5 +21,5 @@ export async function GET(
+     return NextResponse.json(budgets);
+   } catch (error) {
+-    return NextResponse.json({ msg: "ERROR_GET_BUDGETS" });
++    return fail("ERROR_GET_BUDGETS", error);
+   }
+ }
+diff --git a/app/api/budgets/route.ts b/app/api/budgets/route.ts
+index 2b36cb1..5060bc9 100644
+--- a/app/api/budgets/route.ts
++++ b/app/api/budgets/route.ts
+@@ -6,6 +6,10 @@ import connectDB from "@/lib/db";
+ import TaskModel from "@/app/models/task";
+ import LeadModel from "@/app/models/lead";
++import { requireSession } from "@/lib/session";
+ 
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   try {
+diff --git a/app/api/cars/[uuid]/route.ts b/app/api/cars/[uuid]/route.ts
+index 74b545b..6d9a9e7 100644
+--- a/app/api/cars/[uuid]/route.ts
++++ b/app/api/cars/[uuid]/route.ts
+@@ -6,4 +6,6 @@ import { v2 as cloudinary } from "cloudinary";
+ import CarImageModel from "@/app/models/carimage";
+ import CarConfortSecurityModel from "@/app/models/confortsecurity";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ // GET CAR BY UUID
+@@ -12,11 +14,15 @@ export async function GET(
+   props: { params: Promise<{ uuid: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+   try {
+     const car = await CarModel.findOne({ uuid: params.uuid });
++    if (!car) return NextResponse.json({ msg: "CAR_NOT_FOUND" }, { status: 404 });
+     return NextResponse.json(car);
+   } catch (error) {
+-    return NextResponse.json({ msg: "ERROR_GET_CAR" });
++    return fail("ERROR_GET_CAR", error);
+   }
+ }
+@@ -27,4 +33,7 @@ export async function DELETE(
+   props: { params: Promise<{ uuid: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -38,4 +47,5 @@ export async function DELETE(
+     // get car data
+     const carToDelete = await CarModel.findOne({ uuid: params.uuid });
++    if (!carToDelete) return NextResponse.json({ msg: "CAR_NOT_FOUND" }, { status: 404 });
+     // get gallery data
+     const gallery = await CarImageModel.find({ carID: params.uuid });
+@@ -44,7 +54,5 @@ export async function DELETE(
+     // Los items de confort y seguridad se guardan con el _id de mongo del auto (no con el uuid).
+     // Antes quedaban huerfanos en la base cada vez que se borraba un auto.
+-    if (carToDelete?._id) {
+-      await CarConfortSecurityModel.deleteMany({ carID: String(carToDelete._id) });
+-    }
++    await CarConfortSecurityModel.deleteMany({ carID: String(carToDelete._id) });
+     // delete thumbnail from cloudinary
+     await cloudinary.uploader.destroy(carToDelete.imagePublicID);
+@@ -57,6 +65,5 @@ export async function DELETE(
+     return NextResponse.json({ msg: "CAR_DELETED" });
+   } catch (error) {
+-    console.log("error deleting car");
+-    return NextResponse.json({ msg: "ERROR_DELETE_CAR" });
++    return fail("ERROR_DELETE_CAR", error);
+   }
+ }
+@@ -67,4 +74,7 @@ export async function PUT(
+   props: { params: Promise<{ uuid: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -77,7 +87,8 @@ export async function PUT(
+       new: true,
+     });
++    if (!car) return NextResponse.json({ msg: "CAR_NOT_FOUND" }, { status: 404 });
+     return NextResponse.json(car);
+   } catch (error) {
+-    return NextResponse.json({ msg: "ERROR_EDIT_CAR" });
++    return fail("ERROR_EDIT_CAR", error);
+   }
+ }
+diff --git a/app/api/cars/confort/[carID]/route.ts b/app/api/cars/confort/[carID]/route.ts
+index 4e4fc36..a5b6d23 100644
+--- a/app/api/cars/confort/[carID]/route.ts
++++ b/app/api/cars/confort/[carID]/route.ts
+@@ -3,4 +3,6 @@ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
+ import CarConfortSecurityModel from "@/app/models/confortsecurity";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ // GET ALL DOCUMENTS BY carID
+@@ -9,4 +11,7 @@ export async function GET(
+   context: { params: Promise<{ carID: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const { carID } = await context.params;
+@@ -16,6 +21,5 @@ export async function GET(
+     return NextResponse.json(items);
+   } catch (error) {
+-    console.error("ERROR_GET_CARCONFORTSECURITY", error);
+-    return NextResponse.json({ msg: "ERROR_GET_CARCONFORTSECURITY" }, { status: 500 });
++    return fail("ERROR_GET_CARCONFORTSECURITY", error);
+   }
+ }
+diff --git a/app/api/cars/confort/route.ts b/app/api/cars/confort/route.ts
+index e9c45f6..146c9fa 100644
+--- a/app/api/cars/confort/route.ts
++++ b/app/api/cars/confort/route.ts
+@@ -3,7 +3,12 @@ import mongoose from 'mongoose';
+ import CarConfortSecurityModel from '@/app/models/confortsecurity';
+ import connectDB from '@/lib/db';
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ // POST handler
+ export async function POST(request: NextRequest) {
++    const denied = await requireSession();
++    if (denied) return denied;
++
+     await connectDB();
+     
+@@ -18,10 +23,12 @@ export async function POST(request: NextRequest) {
+         return NextResponse.json(newItem);
+     } catch (error) {
+-        console.error("ERROR_CREATE_CARCONFORTSECURITY", error);
+-        return NextResponse.json({ msg: "ERROR_CREATE_CARCONFORTSECURITY" }, { status: 500 });
++        return fail("ERROR_CREATE_CARCONFORTSECURITY", error);
+     }
+ }
+ // DELETE handler
+ export async function DELETE(request: NextRequest) {
++    const denied = await requireSession();
++    if (denied) return denied;
++
+     await connectDB();
+ 
+@@ -39,6 +46,5 @@ export async function DELETE(request: NextRequest) {
+         return NextResponse.json({ msg: "ITEM_DELETED", id });
+     } catch (error) {
+-        console.error("ERROR_DELETE_CARCONFORTSECURITY", error);
+-        return NextResponse.json({ msg: "ERROR_DELETE_CARCONFORTSECURITY" }, { status: 500 });
++        return fail("ERROR_DELETE_CARCONFORTSECURITY", error);
+     }
+ }
+\ No newline at end of file
+diff --git a/app/api/cars/latests/route.ts b/app/api/cars/latests/route.ts
+index 38918fe..1c97c20 100644
+--- a/app/api/cars/latests/route.ts
++++ b/app/api/cars/latests/route.ts
+@@ -2,7 +2,12 @@ import CarModel, { ICar } from "@/app/models/car";
+ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ // GET ALL CARS
+ export async function GET(request: NextRequest, context: any) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const { search } = Object.fromEntries(new URL(request.url).searchParams);
+   try {
+@@ -17,6 +22,5 @@ export async function GET(request: NextRequest, context: any) {
+     return NextResponse.json(cars);
+   } catch (error) {
+-    console.error("ERROR_GET_CAR", error);
+-    return NextResponse.json({ msg: "ERROR_GET_CAR" }, { status: 500 });
++    return fail("ERROR_GET_CAR", error);
+   }
+ }
+\ No newline at end of file
+diff --git a/app/api/cars/route.ts b/app/api/cars/route.ts
+index ba5e1f6..905529c 100644
+--- a/app/api/cars/route.ts
++++ b/app/api/cars/route.ts
+@@ -4,6 +4,11 @@ import { NextRequest, NextResponse } from "next/server";
+ import BranchModel from "@/app/models/branch";
+ import { v4 as uuidv4 } from "uuid";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ // GET ALL CARS
+ export async function GET(request: NextRequest, context: any) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const { search } = Object.fromEntries(new URL(request.url).searchParams);
+@@ -18,5 +23,5 @@ export async function GET(request: NextRequest, context: any) {
+     return NextResponse.json(cars);
+   } catch (error) {
+-    return NextResponse.json({ msg: "ERROR_GET_CAR" });
++    return fail("ERROR_GET_CAR", error);
+   }
+ }
+@@ -24,4 +29,7 @@ export async function GET(request: NextRequest, context: any) {
+ // CREATE NEW CAR
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -35,5 +43,5 @@ export async function POST(request: NextRequest) {
+     return NextResponse.json(vehicle);
+   } catch (error) {
+-    return NextResponse.json({ msg: "ERROR_CREATE_CAR" });
++    return fail("ERROR_CREATE_CAR", error);
+   }
+ }
+diff --git a/app/api/employees/route.ts b/app/api/employees/route.ts
+index 4760cbb..8ed9cd0 100644
+--- a/app/api/employees/route.ts
++++ b/app/api/employees/route.ts
+@@ -1,20 +1,43 @@
+ import AdminModel from "@/app/models/admin";
+-import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { hashPassword } from "@/lib/password";
++import { requireSession } from "@/lib/session";
++
++// Datos que se pueden cambiar desde la pantalla de empleados. Se copian uno por uno para que no
++// se pueda escribir cualquier cosa en la base agregando campos al pedido.
++const EDITABLE = ["name", "surname", "phone", "email", "role"] as const;
++
++// Arma lo que se guarda a partir de lo que mando el formulario. La contraseña se cifra aca, asi
++// ni el alta ni la edicion la pueden guardar tal cual.
++// En la edicion la contraseña suele venir vacia, que quiere decir "dejala como esta".
++async function toEmployee(data: any) {
++  const employee: Record<string, unknown> = {};
++  for (const key of EDITABLE) if (data[key] !== undefined) employee[key] = data[key];
++  if (data.password) employee.password = await hashPassword(String(data.password));
++  return employee;
++}
+ 
+ export async function POST(request: NextRequest) {
+-  await connectDB();
++  const denied = await requireSession("ADMIN");
++  if (denied) return denied;
++
+   const data = await request.json();
+-  console.log(data);
+   try {
+-    const newUser = await AdminModel.create(data);
++    const employee = await toEmployee(data);
++    const created = await AdminModel.create({ ...employee, username: data.username, uuid: data.uuid });
++    // create devuelve el documento completo, con el hash incluido. Se lo saca de la respuesta.
++    const { password, ...newUser } = created.toObject();
+     return NextResponse.json({ msg: "USER_CREATED", newUser });
+   } catch (error) {
+-    return NextResponse.json({ msg: "USER_CREATION_ERROR" });
++    return fail("USER_CREATION_ERROR", error);
+   }
+ }
+ 
+-export async function GET(request: NextRequest) {
+-  await connectDB();
++// La lista la puede pedir cualquiera que este logueado: los formularios de leads y de
++// cotizaciones la usan para elegir a que empleado se le asigna.
++export async function GET() {
++  const denied = await requireSession();
++  if (denied) return denied;
+ 
+   try {
+@@ -22,35 +45,36 @@ export async function GET(request: NextRequest) {
+     return NextResponse.json({ msg: "USER_GET", employees });
+   } catch (error) {
+-    return NextResponse.json({ msg: "GET_USER_ERROR" });
++    return fail("GET_USER_ERROR", error);
+   }
+ }
+ 
+ export async function PUT(request: NextRequest) {
+-  await connectDB();
+-  const data = await request.json();
+-  console.log(data);
++  const denied = await requireSession("ADMIN");
++  if (denied) return denied;
+ 
++  const data = await request.json();
+   try {
+-    const editedUser = await AdminModel.findByIdAndUpdate(
+-      { _id: data._id },
+-      data,
+-      { new: true }
+-    );
++    // runValidators hace que Mongoose revise el rol tambien al editar. Sin eso solo lo mira al crear.
++    const editedUser = await AdminModel.findByIdAndUpdate(data._id, await toEmployee(data), {
++      new: true,
++      runValidators: true,
++    });
++    if (!editedUser) return NextResponse.json({ msg: "USER_NOT_FOUND" }, { status: 404 });
+     return NextResponse.json({ msg: "USER_EDITED", editedUser });
+   } catch (error) {
+-    return NextResponse.json({ msg: "EDIT_USER_ERROR" });
++    return fail("EDIT_USER_ERROR", error);
+   }
+ }
+ 
+ export async function DELETE(request: NextRequest) {
+-  await connectDB();
+-  const data = await request.json();
+-  console.log(data);
++  const denied = await requireSession("ADMIN");
++  if (denied) return denied;
+ 
++  const id = await request.json();
+   try {
+-    await AdminModel.findByIdAndDelete(data);
++    await AdminModel.findByIdAndDelete(id);
+     return NextResponse.json({ msg: "USER_DELETED" });
+   } catch (error) {
+-    return NextResponse.json({ msg: "DELETE_USER_ERROR" });
++    return fail("DELETE_USER_ERROR", error);
+   }
+ }
+diff --git a/app/api/gallery/[uuid]/route.ts b/app/api/gallery/[uuid]/route.ts
+index 60f2118..2aae8de 100644
+--- a/app/api/gallery/[uuid]/route.ts
++++ b/app/api/gallery/[uuid]/route.ts
+@@ -1,4 +1,5 @@
+ import CarImageModel from "@/app/models/carimage";
+ import { NextRequest, NextResponse } from "next/server";
++import { requireSession } from "@/lib/session";
+ 
+ // GET GALLERY IMAGES
+@@ -7,4 +8,7 @@ export async function GET(
+   props: { params: Promise<{ uuid: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   console.log(params.uuid);
+diff --git a/app/api/gallery/cover/route.ts b/app/api/gallery/cover/route.ts
+index bf82400..bc7ff9a 100644
+--- a/app/api/gallery/cover/route.ts
++++ b/app/api/gallery/cover/route.ts
+@@ -3,4 +3,6 @@ import CarModel from "@/app/models/car";
+ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ // Pone una foto de la galeria como portada del vehiculo. Lo usa el boton "Usar de portada"
+@@ -13,4 +15,7 @@ import { NextRequest, NextResponse } from "next/server";
+ // Recibe carID (uuid del vehiculo) e imageUUID (uuid de la foto de la galeria).
+ export async function PUT(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   try {
+@@ -38,6 +43,5 @@ export async function PUT(request: NextRequest) {
+     return NextResponse.json({ msg: "COVER_SET", imagePath: car.imagePath, image: oldPath ? image : null });
+   } catch (error) {
+-    console.error("ERROR_SET_COVER", error);
+-    return NextResponse.json({ msg: "ERROR_SET_COVER" }, { status: 500 });
++    return fail("ERROR_SET_COVER", error);
+   }
+ }
+diff --git a/app/api/gallery/getimage/[pathName]/route.ts b/app/api/gallery/getimage/[pathName]/route.ts
+index 05d4c01..866313a 100644
+--- a/app/api/gallery/getimage/[pathName]/route.ts
++++ b/app/api/gallery/getimage/[pathName]/route.ts
+@@ -5,4 +5,5 @@ import CarImageModel from "@/app/models/carimage";
+ import connectDB from "@/lib/db";
+ import { v2 as cloudinary } from "cloudinary";
++import { requireSession } from "@/lib/session";
+ 
+ export async function DELETE(
+@@ -10,4 +11,7 @@ export async function DELETE(
+   props: { params: Promise<{ pathName: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -40,8 +44,13 @@ export async function GET(
+   props: { params: Promise<{ pathName: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+   try {
+-    const { pathName } = params;
++    // basename se queda solo con el nombre del archivo. Sin esto, pidiendo algo como
++    // ../../.env.local se podia salir de la carpeta de fotos y leer cualquier archivo del servidor.
++    const pathName = path.basename(params.pathName);
+     // Verificar la ruta completa donde se suben los archivos
+     const filePath = path.join(process.cwd(), `uploads/carGallery/${pathName}`);
+diff --git a/app/api/gallery/order/route.ts b/app/api/gallery/order/route.ts
+index 497970c..c99d7d7 100644
+--- a/app/api/gallery/order/route.ts
++++ b/app/api/gallery/order/route.ts
+@@ -2,4 +2,6 @@ import CarImageModel from "@/app/models/carimage";
+ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ // Guarda el orden de la galeria de un vehiculo. Lo llama el gestor de fotos del editor
+@@ -9,4 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
+ // El filtro por carID es para que no se pueda reordenar fotos de otro auto mandando sus uuids.
+ export async function PUT(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   try {
+@@ -22,6 +27,5 @@ export async function PUT(request: NextRequest) {
+     return NextResponse.json({ msg: "ORDER_SAVED" });
+   } catch (error) {
+-    console.error("ERROR_SAVE_ORDER", error);
+-    return NextResponse.json({ msg: "ERROR_SAVE_ORDER" }, { status: 500 });
++    return fail("ERROR_SAVE_ORDER", error);
+   }
+ }
+diff --git a/app/api/gallery/route.ts b/app/api/gallery/route.ts
+index 845bd80..e27164a 100644
+--- a/app/api/gallery/route.ts
++++ b/app/api/gallery/route.ts
+@@ -7,7 +7,11 @@ import fs from "fs";
+ import { v2 as cloudinary } from "cloudinary";
+ import connectDB from "@/lib/db";
++import { requireSession } from "@/lib/session";
+ 
+ // SAVE GALLERY IMAGES
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   try {
+     const data = await request.formData();
+diff --git a/app/api/gallery/thumbnail/route.ts b/app/api/gallery/thumbnail/route.ts
+index 07a5dd4..055f1bf 100644
+--- a/app/api/gallery/thumbnail/route.ts
++++ b/app/api/gallery/thumbnail/route.ts
+@@ -5,7 +5,11 @@ import { NextRequest, NextResponse } from "next/server";
+ import path from "path";
+ import fs from "fs";
++import { requireSession } from "@/lib/session";
+ 
+ // SAVE GALLERY IMAGES
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   try {
+     const data = await request.formData();
+diff --git a/app/api/leads/[id]/route.ts b/app/api/leads/[id]/route.ts
+index a6c9017..bf1fe86 100644
+--- a/app/api/leads/[id]/route.ts
++++ b/app/api/leads/[id]/route.ts
+@@ -6,4 +6,6 @@ import CarModel from "@/app/models/car";
+ import TaskModel from "@/app/models/task";
+ import AdminModel from "@/app/models/admin";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ // GET LEAD BY UUID
+@@ -12,4 +14,7 @@ export async function GET(
+   props: { params: Promise<{ id: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -18,4 +23,5 @@ export async function GET(
+ 
+     const lead = await LeadModel.findOne({ _id: params.id });
++    if (!lead) return NextResponse.json({ msg: "LEAD_NOT_FOUND" }, { status: 404 });
+     let intInVehicle: any = {};
+     //console.log('lead', lead);
+@@ -43,6 +49,5 @@ export async function GET(
+     });
+   } catch (error) {
+-    console.error("ERROR_GET_LEAD", error);
+-    return NextResponse.json({ msg: "ERROR_GET_LEAD" });
++    return fail("ERROR_GET_LEAD", error);
+   }
+ }
+@@ -53,4 +58,7 @@ export async function DELETE(
+   props: { params: Promise<{ id: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -68,9 +76,7 @@ export async function DELETE(
+     console.log("leadTasksDeleted", leadTasksDeleted);
+ 
+-    return NextResponse.json({ msg: "CAR_DELETED" });
++    return NextResponse.json({ msg: "LEAD_DELETED" });
+   } catch (error) {
+-    console.log("error deleted");
+-
+-    return NextResponse.json({ msg: "ERROR_DELETE_CAR" });
++    return fail("ERROR_DELETE_LEAD", error);
+   }
+ }
+@@ -81,4 +87,7 @@ export async function PUT(
+   props: { params: Promise<{ id: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -96,5 +105,5 @@ export async function PUT(
+     return NextResponse.json(updatedLead);
+   } catch (error) {
+-    return NextResponse.json({ msg: "ERROR_EDIT_LEAD" });
++    return fail("ERROR_EDIT_LEAD", error);
+   }
+ }
+diff --git a/app/api/leads/page/[userID]/route.ts b/app/api/leads/page/[userID]/route.ts
+index b05cdca..614e64b 100644
+--- a/app/api/leads/page/[userID]/route.ts
++++ b/app/api/leads/page/[userID]/route.ts
+@@ -2,6 +2,11 @@ import PageLeadModel from "@/app/models/pagelead";
+ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -14,5 +19,5 @@ export async function POST(request: NextRequest) {
+     return NextResponse.json({ msg: "LEAD_CREATED", newLead });
+   } catch (error) {
+-    return NextResponse.json({ msg: "LEAD_CREATION_ERROR" });
++    return fail("LEAD_CREATION_ERROR", error);
+   }
+ }
+@@ -22,4 +27,7 @@ export async function GET(
+   props: { params: Promise<{ userID: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -36,5 +44,5 @@ export async function GET(
+     });
+   } catch (error) {
+-    return NextResponse.json({ msg: "QUESTIONS_GET_ERROR" });
++    return fail("QUESTIONS_GET_ERROR", error);
+   }
+ }
+diff --git a/app/api/leads/page/question/[questionID]/route.ts b/app/api/leads/page/question/[questionID]/route.ts
+index db37916..b825ab6 100644
+--- a/app/api/leads/page/question/[questionID]/route.ts
++++ b/app/api/leads/page/question/[questionID]/route.ts
+@@ -2,4 +2,6 @@ import PageLeadModel from "@/app/models/pagelead";
+ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function PUT(
+@@ -7,4 +9,7 @@ export async function PUT(
+   props: { params: Promise<{ questionID: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -20,5 +25,5 @@ export async function PUT(
+     return NextResponse.json({ msg: "QUESTION_UPDATED", updatedQuestion });
+   } catch (error) {
+-    return NextResponse.json({ msg: "QUESTION_UPDATE_ERROR" });
++    return fail("QUESTION_UPDATE_ERROR", error);
+   }
+ }
+@@ -28,4 +33,7 @@ export async function GET(
+   props: { params: Promise<{ questionID: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -42,5 +50,5 @@ export async function GET(
+     });
+   } catch (error) {
+-    return NextResponse.json({ msg: "QUESTIONS_GET_ERROR" });
++    return fail("QUESTIONS_GET_ERROR", error);
+   }
+ }
+diff --git a/app/api/leads/page/route.ts b/app/api/leads/page/route.ts
+index 8d0d597..1040535 100644
+--- a/app/api/leads/page/route.ts
++++ b/app/api/leads/page/route.ts
+@@ -2,20 +2,35 @@ import PageLeadModel from "@/app/models/pagelead";
+ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
++// Guarda una consulta de la web. Es la unica ruta de la API que funciona sin estar logueado:
++// la llaman el formulario de contacto y el cotizador, que los usa cualquier visitante.
++// Por eso se toman solo estos campos, y no se devuelve lo que se guardo.
+ export async function POST(request: NextRequest) {
+   await connectDB();
+-  const data = await request.json();
+-  data.status = "PENDING";
+-  data.employeeAsignedID = "-";
++  const { name, surname, phone, vehicleInfo, vehicleYear, vehicleKm } = await request.json();
+ 
+   try {
+-    const newQuestion = await PageLeadModel.create(data);
+-    return NextResponse.json({ msg: "QUESTION_CREATED", newQuestion });
++    await PageLeadModel.create({
++      name,
++      surname,
++      phone,
++      vehicleInfo,
++      vehicleYear,
++      vehicleKm,
++      status: "PENDING",
++      employeeAsignedID: "-",
++    });
++    return NextResponse.json({ msg: "QUESTION_CREATED" });
+   } catch (error) {
+-    return NextResponse.json({ msg: "QUESTION_CREATION_ERROR" });
++    return fail("QUESTION_CREATION_ERROR", error);
+   }
+ }
+ 
+ export async function GET(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+ 
+@@ -24,5 +39,5 @@ export async function GET(request: NextRequest) {
+     return NextResponse.json({ msg: "QUESTIONS_GET", questions });
+   } catch (error) {
+-    return NextResponse.json({ msg: "QUESTIONS_GET_ERROR" });
++    return fail("QUESTIONS_GET_ERROR", error);
+   }
+ }
+diff --git a/app/api/leads/route.ts b/app/api/leads/route.ts
+index 3bcb26a..f4a8650 100644
+--- a/app/api/leads/route.ts
++++ b/app/api/leads/route.ts
+@@ -3,6 +3,11 @@ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
+ import { SortOrder } from "mongoose";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   console.log("Conexión a DB exitosa");
+@@ -26,10 +31,12 @@ export async function POST(request: NextRequest) {
+     return NextResponse.json({ msg: "LEAD_CREATED", newLead });
+   } catch (error) {
+-    console.error("Error al crear lead:", error);
+-    return NextResponse.json({ msg: "LEAD_CREATION_ERROR" });
++    return fail("LEAD_CREATION_ERROR", error);
+   }
+ }
+ 
+ export async function GET(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+ 
+@@ -71,9 +78,12 @@ export async function GET(request: NextRequest) {
+     return NextResponse.json({ msg: "LEAD_GET", leads, total });
+   } catch (error) {
+-    return NextResponse.json({ msg: "GET_LEAD_ERROR", error }, { status: 500 });
++    return fail("GET_LEAD_ERROR", error);
+   }
+ }
+ 
+ export async function PUT(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -88,9 +98,12 @@ export async function PUT(request: NextRequest) {
+     return NextResponse.json({ msg: "LEAD_EDITED", editedLead });
+   } catch (error) {
+-    return NextResponse.json({ msg: "EDIT_LEAD_ERROR" });
++    return fail("EDIT_LEAD_ERROR", error);
+   }
+ }
+ 
+ export async function DELETE(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -101,5 +114,5 @@ export async function DELETE(request: NextRequest) {
+     return NextResponse.json({ msg: "LEAD_DELETED" });
+   } catch (error) {
+-    return NextResponse.json({ msg: "DELETE_LEAD_ERROR" });
++    return fail("DELETE_LEAD_ERROR", error);
+   }
+ }
+diff --git a/app/api/leads/status/[id]/route.ts b/app/api/leads/status/[id]/route.ts
+index a04ca32..7b128fb 100644
+--- a/app/api/leads/status/[id]/route.ts
++++ b/app/api/leads/status/[id]/route.ts
+@@ -5,4 +5,6 @@ import LeadVehiclesModel from "@/app/models/leadvehicles";
+ import CarModel from "@/app/models/car";
+ import TaskModel from "@/app/models/task";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ // EDIT CAR
+@@ -11,4 +13,7 @@ export async function PUT(
+   props: { params: Promise<{ id: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -21,5 +26,5 @@ export async function PUT(
+     return NextResponse.json(user);
+   } catch (error) {
+-    return NextResponse.json({ msg: "ERROR_EDIT_STATUS" });
++    return fail("ERROR_EDIT_STATUS", error);
+   }
+ }
+diff --git a/app/api/leads/vehicles/[id]/route.ts b/app/api/leads/vehicles/[id]/route.ts
+index 69d5578..9b86a80 100644
+--- a/app/api/leads/vehicles/[id]/route.ts
++++ b/app/api/leads/vehicles/[id]/route.ts
+@@ -4,4 +4,6 @@ import LeadVehiclesModel from "@/app/models/leadvehicles";
+ import connectDB from "@/lib/db";
+ import crypto from "crypto";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function PUT(
+@@ -9,4 +11,7 @@ export async function PUT(
+   props: { params: Promise<{ id: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -51,5 +56,5 @@ export async function PUT(
+         });
+       } catch (error) {
+-        return NextResponse.json({ msg: "LEAD_VEHICLE_UPLOAD_THUMB_ERROR" });
++        return fail("LEAD_VEHICLE_UPLOAD_THUMB_ERROR", error);
+       }
+     }
+diff --git a/app/api/leads/vehicles/pagelead/route.ts b/app/api/leads/vehicles/pagelead/route.ts
+index c72bda0..b6d4ebe 100644
+--- a/app/api/leads/vehicles/pagelead/route.ts
++++ b/app/api/leads/vehicles/pagelead/route.ts
+@@ -4,6 +4,11 @@ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
+ import { v2 as cloudinary } from "cloudinary";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -17,5 +22,5 @@ export async function POST(request: NextRequest) {
+     });
+   } catch (error) {
+-    return NextResponse.json({ msg: "LEAD_VEHICLES_CREATION_ERROR" });
++    return fail("LEAD_VEHICLES_CREATION_ERROR", error);
+   }
+ }
+diff --git a/app/api/leads/vehicles/route.ts b/app/api/leads/vehicles/route.ts
+index 8336e35..87abe54 100644
+--- a/app/api/leads/vehicles/route.ts
++++ b/app/api/leads/vehicles/route.ts
+@@ -4,6 +4,11 @@ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
+ import { v2 as cloudinary } from "cloudinary";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.formData();
+@@ -56,5 +61,5 @@ export async function POST(request: NextRequest) {
+       leadVehicleImagePath = cloudinaryResponse.secure_url;
+     } catch (error) {
+-      return NextResponse.json({ msg: "LEAD_VEHICLE_UPLOAD_THUMB_ERROR" });
++      return fail("LEAD_VEHICLE_UPLOAD_THUMB_ERROR", error);
+     }
+   }
+@@ -88,5 +93,5 @@ export async function POST(request: NextRequest) {
+     });
+   } catch (error) {
+-    return NextResponse.json({ msg: "LEAD_VEHICLES_CREATION_ERROR" });
++    return fail("LEAD_VEHICLES_CREATION_ERROR", error);
+   }
+ 
+@@ -94,4 +99,7 @@ export async function POST(request: NextRequest) {
+ 
+ export async function GET(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+ 
+@@ -100,9 +108,12 @@ export async function GET(request: NextRequest) {
+     return NextResponse.json({ msg: "LEAD_GET", leads });
+   } catch (error) {
+-    return NextResponse.json({ msg: "GET_LEAD_ERROR" });
++    return fail("GET_LEAD_ERROR", error);
+   }
+ }
+ 
+ export async function PUT(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -120,9 +131,12 @@ export async function PUT(request: NextRequest) {
+     return NextResponse.json({ msg: "LEAD_EDITED", editedLead });
+   } catch (error) {
+-    return NextResponse.json({ msg: "EDIT_LEAD_ERROR" });
++    return fail("EDIT_LEAD_ERROR", error);
+   }
+ }
+ 
+ export async function DELETE(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -133,5 +147,5 @@ export async function DELETE(request: NextRequest) {
+     return NextResponse.json({ msg: "LEAD_DELETED" });
+   } catch (error) {
+-    return NextResponse.json({ msg: "DELETE_LEAD_ERROR" });
++    return fail("DELETE_LEAD_ERROR", error);
+   }
+ }
+diff --git a/app/api/tasks/[id]/route.ts b/app/api/tasks/[id]/route.ts
+index b29bdeb..9e3e21c 100644
+--- a/app/api/tasks/[id]/route.ts
++++ b/app/api/tasks/[id]/route.ts
+@@ -2,6 +2,11 @@ import TaskModel from "@/app/models/task";
+ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function GET(request: NextRequest,props: { params: Promise<{ id: string }> }) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -18,5 +23,5 @@ export async function GET(request: NextRequest,props: { params: Promise<{ id: st
+     return NextResponse.json({ msg: "TASKS_GET", pendingTasks, completedTasks });
+   } catch (error) {
+-    return NextResponse.json({ msg: "GET_TASKS_ERROR" });
++    return fail("GET_TASKS_ERROR", error);
+   }
+ }
+@@ -26,4 +31,7 @@ export async function PUT(
+   props: { params: Promise<{ id: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -39,5 +47,5 @@ export async function PUT(
+     return NextResponse.json({ msg: "TASK_EDITED", editedLead });
+   } catch (error) {
+-    return NextResponse.json({ msg: "EDIT_TASK_ERROR" });
++    return fail("EDIT_TASK_ERROR", error);
+   }
+ }
+@@ -47,4 +55,7 @@ export async function DELETE(
+   props: { params: Promise<{ id: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -56,5 +67,5 @@ export async function DELETE(
+     return NextResponse.json({ msg: "TASK_DELETED" });
+   } catch (error) {
+-    return NextResponse.json({ msg: "DELETE_TASK_ERROR" });
++    return fail("DELETE_TASK_ERROR", error);
+   }
+ }
+diff --git a/app/api/tasks/message/route.ts b/app/api/tasks/message/route.ts
+index cb01223..a8fa178 100644
+--- a/app/api/tasks/message/route.ts
++++ b/app/api/tasks/message/route.ts
+@@ -3,6 +3,11 @@ import TaskModel from "@/app/models/task";
+ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -13,5 +18,5 @@ export async function POST(request: NextRequest) {
+     return NextResponse.json({ msg: "TASK_CREATED", newTask });
+   } catch (error) {
+-    return NextResponse.json({ msg: "TASK_CREATION_ERROR" });
++    return fail("TASK_CREATION_ERROR", error);
+   }
+ }
+diff --git a/app/api/tasks/route.ts b/app/api/tasks/route.ts
+index b64c4e4..0cb984a 100644
+--- a/app/api/tasks/route.ts
++++ b/app/api/tasks/route.ts
+@@ -4,6 +4,11 @@ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
+ import { isValidObjectId } from "mongoose";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function POST(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -16,5 +21,5 @@ export async function POST(request: NextRequest) {
+ 
+     if (existsTask.length === 0) {
+-      const updatedLead = await LeadModel.findOneAndUpdate(
++      const updatedLead = await LeadModel.findByIdAndUpdate(
+         data.leadID,
+         { status: "En gestión", pendingTask: data.title },
+@@ -50,5 +55,5 @@ export async function POST(request: NextRequest) {
+     }
+   } catch (error) {
+-    return NextResponse.json({ msg: "TASK_CREATION_ERROR" });
++    return fail("TASK_CREATION_ERROR", error);
+   }
+ }
+@@ -59,4 +64,7 @@ export async function POST(request: NextRequest) {
+ // limit: cuantas traer, por defecto 40. Por ejemplo /api/tasks?limit=10 da las 10 mas cercanas.
+ export async function GET(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const limit = Math.min(parseInt(new URL(request.url).searchParams.get("limit") || "40"), 200);
+@@ -88,4 +96,7 @@ export async function GET(request: NextRequest) {
+ 
+ export async function PUT(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -100,9 +111,12 @@ export async function PUT(request: NextRequest) {
+     return NextResponse.json({ msg: "TASK_EDITED", editedLead });
+   } catch (error) {
+-    return NextResponse.json({ msg: "EDIT_TASK_ERROR" });
++    return fail("EDIT_TASK_ERROR", error);
+   }
+ }
+ 
+ export async function DELETE(request: NextRequest) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   const data = await request.json();
+@@ -113,5 +127,5 @@ export async function DELETE(request: NextRequest) {
+     return NextResponse.json({ msg: "TASK_DELETED" });
+   } catch (error) {
+-    return NextResponse.json({ msg: "DELETE_TASK_ERROR" });
++    return fail("DELETE_TASK_ERROR", error);
+   }
+ }
+diff --git a/app/api/tasks/task/[id]/route.ts b/app/api/tasks/task/[id]/route.ts
+index 3db03f0..eb879ac 100644
+--- a/app/api/tasks/task/[id]/route.ts
++++ b/app/api/tasks/task/[id]/route.ts
+@@ -3,4 +3,6 @@ import TaskModel from "@/app/models/task";
+ import connectDB from "@/lib/db";
+ import { NextRequest, NextResponse } from "next/server";
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function GET(
+@@ -8,4 +10,7 @@ export async function GET(
+   props: { params: Promise<{ id: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -15,5 +20,5 @@ export async function GET(
+     return NextResponse.json({ msg: "TASK_GET", task });
+   } catch (error) {
+-    return NextResponse.json({ msg: "GET_TASK_ERROR" });
++    return fail("GET_TASK_ERROR", error);
+   }
+ }
+@@ -23,4 +28,7 @@ export async function PUT(
+   props: { params: Promise<{ id: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -38,5 +46,5 @@ export async function PUT(
+     return NextResponse.json({ msg: "TASK_EDITED", editedTask });
+   } catch (error) {
+-    return NextResponse.json({ msg: "EDIT_TASK_ERROR" });
++    return fail("EDIT_TASK_ERROR", error);
+   }
+ }
+@@ -46,4 +54,7 @@ export async function DELETE(
+   props: { params: Promise<{ id: string }> }
+ ) {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   const params = await props.params;
+   await connectDB();
+@@ -76,5 +87,5 @@ export async function DELETE(
+     return NextResponse.json({ msg: "TASK_DELETED" });
+   } catch (error) {
+-    return NextResponse.json({ msg: "DELETE_TASK_ERROR" });
++    return fail("DELETE_TASK_ERROR", error);
+   }
+ }
+diff --git a/app/api/user/route.ts b/app/api/user/route.ts
+index f22e575..6495a94 100644
+--- a/app/api/user/route.ts
++++ b/app/api/user/route.ts
+@@ -2,6 +2,11 @@ import connectDB from "@/lib/db";
+ import { NextResponse } from "next/server";
+ import AdminModel from "@/app/models/admin"
++import { fail } from "@/lib/api-error";
++import { requireSession } from "@/lib/session";
+ 
+ export async function GET() {
++  const denied = await requireSession();
++  if (denied) return denied;
++
+   await connectDB();
+   try {
+@@ -9,5 +14,5 @@ export async function GET() {
+     return NextResponse.json(user);
+   } catch (error) {
+-    return NextResponse.json(error);
++    return fail("GET_USER_ERROR", error);
+   }
+ }
+diff --git a/components/admin/dashboard/branches/BranchesChart.tsx b/components/admin/dashboard/branches/BranchesChart.tsx
+index 147bf9e..c0a322e 100644
+--- a/components/admin/dashboard/branches/BranchesChart.tsx
++++ b/components/admin/dashboard/branches/BranchesChart.tsx
+@@ -1,3 +1,4 @@
+ "use client";
++import { readJson } from "@/lib/read-json";
+ import { TableSkeleton } from "@/components/admin/grafito/ui";
+ import React, { useEffect, useRef, useState } from "react";
+@@ -74,5 +75,5 @@ const BranchesChart = () => {
+         method: "GET",
+         cache: "no-store",
+-      }).then((response) => response.json());
++      }).then(readJson);
+       setBranches(branchesFetch.branches);
+       setLoading(false);
+@@ -87,5 +88,5 @@ const BranchesChart = () => {
+         method: "DELETE",
+         body: JSON.stringify(branchToDelete?._id),
+-      });
++      }).then(readJson);
+       toast({ description: "Sucursal eliminada", variant: "default" });
+       getBranches();
+@@ -108,5 +109,5 @@ const BranchesChart = () => {
+         method: "PUT",
+         body: JSON.stringify(values),
+-      }).then((response) => response.json());
++      }).then(readJson);
+       getBranches();
+       setOpenEditDialog(false);
+diff --git a/components/admin/dashboard/budgets/Budget.tsx b/components/admin/dashboard/budgets/Budget.tsx
+index 3c66416..a988683 100644
+--- a/components/admin/dashboard/budgets/Budget.tsx
++++ b/components/admin/dashboard/budgets/Budget.tsx
+@@ -1,3 +1,4 @@
+ "use client";
++import { readJson } from "@/lib/read-json";
+ import React, { useEffect, useRef, useState } from "react";
+ import styles from "@/app/css-modules/budget/budget.module.css";
+@@ -139,5 +140,5 @@ const Budget = ({
+             method: "POST",
+             body: JSON.stringify(dataToSave),
+-          }).then((response) => response.json());
++          }).then(readJson);
+           console.log('savedBudget', savedBudget);
+           toast({ description: "¡Presupuesto creado!", variant: "default" });
+diff --git a/components/admin/dashboard/employees/EmployeesChart.tsx b/components/admin/dashboard/employees/EmployeesChart.tsx
+index 977a8ac..86308f3 100644
+--- a/components/admin/dashboard/employees/EmployeesChart.tsx
++++ b/components/admin/dashboard/employees/EmployeesChart.tsx
+@@ -1,3 +1,4 @@
+ "use client";
++import { readJson } from "@/lib/read-json";
+ import { TableSkeleton } from "@/components/admin/grafito/ui";
+ import React, { useEffect, useRef, useState } from "react";
+@@ -98,5 +99,5 @@ const EmployeesChart = ({ onCreated, employeesFetch }: props) => {
+         method: "PUT",
+         body: JSON.stringify(values),
+-      }).then((response) => response.json());
++      }).then(readJson);
+       console.log(edited);
+       onCreated();
+@@ -129,5 +130,5 @@ const EmployeesChart = ({ onCreated, employeesFetch }: props) => {
+         method: "DELETE",
+         body: JSON.stringify(employeeToEdit?._id),
+-      });
++      }).then(readJson);
+       toast({ description: "¡Empleado eliminado!", variant: "default" });
+       onCreated();
+diff --git a/components/admin/dashboard/leads/LeadBudgetsList.tsx b/components/admin/dashboard/leads/LeadBudgetsList.tsx
+index aff6f3c..5e7eae6 100644
+--- a/components/admin/dashboard/leads/LeadBudgetsList.tsx
++++ b/components/admin/dashboard/leads/LeadBudgetsList.tsx
+@@ -1,3 +1,4 @@
+ "use client";
++import { readJson } from "@/lib/read-json";
+ import { IBudget } from "@/app/models/budget";
+ import { IBonif } from "@/app/models/budgetbonif";
+@@ -27,5 +28,5 @@ const LeadBudgetsList = ({ budgets, leadID }: props) => {
+       method: "GET",
+       cache: "no-cache",
+-    }).then((response) => response.json());
++    }).then(readJson);
+     console.log(budgetFetch);
+     setBudget(budgetFetch.budget);
+diff --git a/components/admin/dashboard/leads/LeadDetails.tsx b/components/admin/dashboard/leads/LeadDetails.tsx
+index 73ed6e9..838886d 100644
+--- a/components/admin/dashboard/leads/LeadDetails.tsx
++++ b/components/admin/dashboard/leads/LeadDetails.tsx
+@@ -1,3 +1,4 @@
+ "use client";
++import { readJson } from "@/lib/read-json";
+ import { SectionSkeleton } from "@/components/admin/grafito/ui";
+ import { MdLocalPhone, MdPendingActions } from "react-icons/md";
+@@ -221,5 +222,5 @@ const LeadDetails = () => {
+         method: "POST",
+         body: JSON.stringify(values),
+-      }).then((response) => response.json());
++      }).then(readJson);
+       console.log(response);
+       if ((response.msg = "TASK_CREATED")) {
+@@ -248,5 +249,5 @@ const LeadDetails = () => {
+           body: JSON.stringify(values),
+         }
+-      ).then((response) => response.json());
++      ).then(readJson);
+       getTasks();
+ 
+@@ -274,5 +275,5 @@ const LeadDetails = () => {
+           body: JSON.stringify(values),
+         }
+-      ).then((response) => response.json());
++      ).then(readJson);
+       getTasks();
+       toast({ description: "¡Tarea completada!", variant: "default" });
+@@ -302,5 +303,5 @@ const LeadDetails = () => {
+       const deletedLead = await fetch("/api/leads/" + lead?._id, {
+         method: "DELETE",
+-      }).then((response) => response.json());
++      }).then(readJson);
+       if (deletedLead.msg === "LEAD_DELETED") {
+         toast({ description: "¡Lead eliminado!", variant: "default" });
+@@ -323,5 +324,5 @@ const LeadDetails = () => {
+           method: "DELETE",
+         }
+-      ).then((response) => response.json());
++      ).then(readJson);
+       getTasks();
+       toast({ description: "¡Tarea eliminada!", variant: "default" });
+@@ -339,5 +340,5 @@ const LeadDetails = () => {
+         method: "PUT",
+         body: JSON.stringify(body),
+-      }).then((response) => response.json());
++      }).then(readJson);
+       getLead();
+       getTasks();
+@@ -360,5 +361,5 @@ const LeadDetails = () => {
+         method: "PUT",
+         body: JSON.stringify(body),
+-      }).then((response) => response.json());
++      }).then(readJson);
+       toast({ description: "¡Observaciones guardadas!", variant: "default" });
+     } catch (error) {
+diff --git a/components/admin/dashboard/leads/LeadEditInfo.tsx b/components/admin/dashboard/leads/LeadEditInfo.tsx
+index a491e34..9dc1275 100644
+--- a/components/admin/dashboard/leads/LeadEditInfo.tsx
++++ b/components/admin/dashboard/leads/LeadEditInfo.tsx
+@@ -1,4 +1,5 @@
+ "use client";
+ 
++import { readJson } from "@/lib/read-json";
+ import { SectionSkeleton } from "@/components/admin/grafito/ui";
+ import { Input } from "@/components/ui/input";
+@@ -156,5 +157,5 @@ const LeadEditForm = () => {
+         method: "PUT",
+         body: JSON.stringify(values),
+-      }).then((response) => response.json());
++      }).then(readJson);
+       toast({
+         description: "¡Cambios guardados correctamente!",
+@@ -180,5 +181,5 @@ const LeadEditForm = () => {
+         method: "PUT",
+         body: formData,
+-      }).then((response) => response.json());
++      }).then(readJson);
+       console.log('uploadfile', editedLead);
+       //toast({
+@@ -230,10 +231,10 @@ const LeadEditForm = () => {
+         method: "PUT",
+         body: JSON.stringify(leadBody),
+-      }).then((response) => response.json());
++      }).then(readJson);
+ 
+       await fetch("/api/leads/vehicles", {
+         method: "PUT",
+         body: JSON.stringify(values),
+-      }).then((response) => response.json());
++      }).then(readJson);
+ 
+       toast({
+@@ -290,5 +291,5 @@ const LeadEditForm = () => {
+         method: "POST",
+         body: formData,
+-      }).then((response) => response.json());
++      }).then(readJson);
+       console.log(vehicle);
+ 
+@@ -325,5 +326,5 @@ const LeadEditForm = () => {
+         method: "GET",
+         cache: "no-store",
+-      }).then((response) => response.json());
++      }).then(readJson);
+       setEmployees(employeesFetch.employees);
+     } catch (error) { }
+@@ -335,5 +336,5 @@ const LeadEditForm = () => {
+         method: "GET",
+         cache: "no-store",
+-      }).then((response) => response.json());
++      }).then(readJson);
+       setBranches(branchesFetch.branches);
+     } catch (error) { }
+diff --git a/components/admin/dashboard/leads/LeadsChart.tsx b/components/admin/dashboard/leads/LeadsChart.tsx
+index 98b6dbb..a6db78a 100644
+--- a/components/admin/dashboard/leads/LeadsChart.tsx
++++ b/components/admin/dashboard/leads/LeadsChart.tsx
+@@ -1,4 +1,5 @@
+ "use client";
+ 
++import { readJson } from "@/lib/read-json";
+ import React, { useEffect, useMemo, useState } from "react";
+ import Link from "next/link";
+@@ -94,7 +95,5 @@ const LeadsChart = () => {
+     setLeads((ls) => ls.map((l) => (String(l._id) === id ? ({ ...l, status: to, updatedAt: new Date().toISOString() } as ILead) : l)));
+     try {
+-      const r = await fetch(`/api/leads/status/${id}`, { method: "PUT", body: JSON.stringify({ status: to }) });
+-      const d = await r.json();
+-      if (d?.msg === "ERROR_EDIT_STATUS") throw new Error();
++      await fetch(`/api/leads/status/${id}`, { method: "PUT", body: JSON.stringify({ status: to }) }).then(readJson);
+       const label = LEAD_STAGES.find((s) => s.key === to)!.label;
+       toast({ description: `${lead.name} ${lead.surname} pasó a ${label}.` });
+diff --git a/components/admin/dashboard/leads/NewLeadForm.tsx b/components/admin/dashboard/leads/NewLeadForm.tsx
+index 01fb8e3..4ada49c 100644
+--- a/components/admin/dashboard/leads/NewLeadForm.tsx
++++ b/components/admin/dashboard/leads/NewLeadForm.tsx
+@@ -1,4 +1,5 @@
+ "use client";
+ 
++import { readJson } from "@/lib/read-json";
+ import { SectionSkeleton } from "@/components/admin/grafito/ui";
+ import { Input } from "@/components/ui/input";
+@@ -89,5 +90,5 @@ const NewLeadForm = ({
+         method: "GET",
+         cache: "no-store",
+-      }).then((response) => response.json());
++      }).then(readJson);
+       console.log(employeesFetch);
+       setEmployees(employeesFetch.employees);
+@@ -100,5 +101,5 @@ const NewLeadForm = ({
+         method: "GET",
+         cache: "no-store",
+-      }).then((response) => response.json());
++      }).then(readJson);
+       setBranches(branchesFetch.branches);
+     } catch (error) { }
+@@ -117,5 +118,5 @@ const NewLeadForm = ({
+         method: "POST",
+         body: JSON.stringify(values),
+-      }).then((response) => response.json());
++      }).then(readJson);
+       handleClick();
+       console.log(leadCreated);
+diff --git a/components/admin/dashboard/leads/NewLeadVehiclesForm.tsx b/components/admin/dashboard/leads/NewLeadVehiclesForm.tsx
+index 086c868..13e18fb 100644
+--- a/components/admin/dashboard/leads/NewLeadVehiclesForm.tsx
++++ b/components/admin/dashboard/leads/NewLeadVehiclesForm.tsx
+@@ -1,4 +1,5 @@
+ "use client";
+ 
++import { readJson } from "@/lib/read-json";
+ import { SectionSkeleton } from "@/components/admin/grafito/ui";
+ import { Input } from "@/components/ui/input";
+@@ -160,5 +161,5 @@ const NewLeadForm = ({ onChangeFormStep, createdLeadData }: props) => {
+         method: "POST",
+         body: formData,
+-      }).then((response) => response.json());
++      }).then(readJson);
+       console.log(vehicle);
+ 
+diff --git a/components/admin/dashboard/questions/QuestionsChart.tsx b/components/admin/dashboard/questions/QuestionsChart.tsx
+index 85cf839..e62db62 100644
+--- a/components/admin/dashboard/questions/QuestionsChart.tsx
++++ b/components/admin/dashboard/questions/QuestionsChart.tsx
+@@ -1,3 +1,4 @@
+ "use client";
++import { readJson } from "@/lib/read-json";
+ import { TableSkeleton } from "@/components/admin/grafito/ui";
+ import React, { useEffect, useState } from "react";
+@@ -80,5 +81,5 @@ const QuestionsChart = () => {
+         method: "GET",
+         cache: "no-store",
+-      }).then((response) => response.json());
++      }).then(readJson);
+       setEmployees(employeesFetch.employees);
+       setLoading(false);
+@@ -207,10 +208,10 @@ const QuestionsChart = () => {
+           body: JSON.stringify(answerBody),
+         }
+-      ).then((response) => response.json());
++      ).then(readJson);
+ 
+       const newLeadFetch = await fetch("/api/leads", {
+         method: "POST",
+         body: JSON.stringify(newLeadBody),
+-      }).then((response) => response.json());
++      }).then(readJson);
+       console.log(newLeadFetch);
+       newLeadVehiclesBody.leadID = newLeadFetch.newLead._id;
+@@ -219,5 +220,5 @@ const QuestionsChart = () => {
+         method: "POST",
+         body: JSON.stringify(newLeadVehiclesBody),
+-      }).then((response) => response.json());
++      }).then(readJson);
+ 
+       if (wasContactedWP === true) {
+@@ -226,5 +227,5 @@ const QuestionsChart = () => {
+           method: "POST",
+           body: JSON.stringify(taskData),
+-        }).then((response) => response.json());
++        }).then(readJson);
+       }
+ 
+@@ -246,5 +247,5 @@ const QuestionsChart = () => {
+           body: JSON.stringify(questionData),
+         }
+-      ).then((response) => response.json());
++      ).then(readJson);
+       console.log(asignQuestionFetch);
+ 
+diff --git a/components/admin/dashboard/vehicle/VehicleEditor.tsx b/components/admin/dashboard/vehicle/VehicleEditor.tsx
+index fe0bd04..1ac351d 100644
+--- a/components/admin/dashboard/vehicle/VehicleEditor.tsx
++++ b/components/admin/dashboard/vehicle/VehicleEditor.tsx
+@@ -1,4 +1,5 @@
+ "use client";
+ 
++import { readJson } from "@/lib/read-json";
+ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import Link from "next/link";
+@@ -216,6 +217,5 @@ export default function VehicleEditor({ uuid }: { uuid?: string }) {
+         headers: { "Content-Type": "application/json" },
+         body: JSON.stringify(toPayload(data)),
+-      }).then((r) => r.json());
+-      if (!res || res.msg === "ERROR_EDIT_CAR") throw new Error();
++      }).then(readJson);
+       const d = fromApi(res);
+       setData(d);
+@@ -249,6 +249,5 @@ export default function VehicleEditor({ uuid }: { uuid?: string }) {
+         headers: { "Content-Type": "application/json" },
+         body: JSON.stringify({ ...toPayload(data), uuid: newUUID, imagePath: "", imagePublicID: "" }),
+-      }).then((r) => r.json());
+-      if (!car || !car.uuid) throw new Error();
++      }).then(readJson);
+       if (photos.photos.length) {
+         await photos.uploadQueued(car.uuid, (n, total) => setBusy(`Subiendo fotos ${n} de ${total}`));
+diff --git a/b/lib/api-error.ts b/b/lib/api-error.ts
+new file mode 100644
+index 0000000..a558138
+--- /dev/null
++++ b/lib/api-error.ts
+@@ -0,0 +1,13 @@
++import { NextResponse } from "next/server";
++
++// Respuesta de error de las rutas de la API. Antes cada catch contestaba con estado 200 y el
++// error quedaba solo en el texto, asi que las pantallas creian que habia salido todo bien.
++// msg: el codigo que ya usaba cada ruta, por ejemplo "ERROR_EDIT_CAR".
++// Si lo que fallo son los datos que mandaron (falta un campo obligatorio o un id mal escrito)
++// contesta 400. Cualquier otra cosa, por ejemplo que se corto la conexion con Mongo, es 500.
++export function fail(msg: string, error: unknown) {
++  const name = error instanceof Error ? error.name : "";
++  const badData = name === "ValidationError" || name === "CastError";
++  console.error(msg, error instanceof Error ? error.message : error);
++  return NextResponse.json({ msg }, { status: badData ? 400 : 500 });
++}
+diff --git a/b/lib/auth.ts b/b/lib/auth.ts
+new file mode 100644
+index 0000000..aaeef43
+--- /dev/null
++++ b/lib/auth.ts
+@@ -0,0 +1,85 @@
++import type { NextAuthOptions } from "next-auth";
++import CredentialsProvider from "next-auth/providers/credentials";
++import connectDB from "@/lib/db";
++import AdminModel from "@/app/models/admin";
++import { verifyPassword } from "@/lib/password";
++
++// Configuracion del login del admin. Esta separada de la ruta de next-auth porque tambien la
++// necesita lib/session.ts para leer la sesion desde las demas rutas de la API.
++
++export interface IAdminSession {
++  id: string;
++  _id: string;
++  name: string;
++  surname: string;
++  username: string;
++  uuid: string;
++  role: "ADMIN" | "EMPLOYEE";
++  phone: string;
++  email: string;
++}
++
++// Elige uno por uno los datos del usuario que viajan al navegador. Antes iba el documento entero
++// de la base, con la contraseña adentro, y cualquiera la podia ver en /api/auth/session.
++// phone y email van porque el presupuesto los imprime como datos del vendedor, y _id lo usa la
++// pantalla de cotizaciones para traer las que tiene asignadas cada empleado.
++function toSessionUser(u: any): IAdminSession {
++  return {
++    id: String(u._id),
++    _id: String(u._id),
++    name: u.name,
++    surname: u.surname,
++    username: u.username,
++    uuid: u.uuid,
++    role: u.role,
++    phone: u.phone,
++    email: u.email,
++  };
++}
++
++export const authOptions: NextAuthOptions = {
++  providers: [
++    CredentialsProvider({
++      name: "credentials",
++      credentials: {
++        username: { label: "Username", type: "text" },
++        password: { label: "Password", type: "password" },
++      },
++      // Devolver null hace que next-auth rechace el ingreso. No se distingue si fallo el usuario
++      // o la contraseña, para no confirmarle a un extraño que un usuario existe.
++      async authorize(credentials) {
++        const username = credentials?.username;
++        const password = credentials?.password;
++        // Tienen que ser texto. Si mandaran un objeto, por ejemplo { $ne: null } como usuario,
++        // Mongo lo tomaria como una condicion y devolveria al primero que encuentre.
++        if (typeof username !== "string" || typeof password !== "string") return null;
++        try {
++          await connectDB();
++          const user = await AdminModel.findOne({ username }).select("+password");
++          if (!user || !(await verifyPassword(password, user.password))) return null;
++          return toSessionUser(user);
++        } catch (error) {
++          console.error("LOGIN_ERROR", error);
++          return null;
++        }
++      },
++    }),
++  ],
++  callbacks: {
++    // user solo viene en el momento del login. En los demas pedidos se vuelve a filtrar lo que
++    // ya estaba en el token, asi las sesiones abiertas antes de este cambio tambien pierden
++    // la contraseña que traian.
++    jwt({ token, user }) {
++      const current = user || token.user;
++      if (current) token.user = toSessionUser(current);
++      return token;
++    },
++    session({ session, token }) {
++      if (token.user) session.user = toSessionUser(token.user);
++      return session;
++    },
++  },
++  pages: {
++    signIn: "/admin/login",
++  },
++};
+diff --git a/b/lib/password.ts b/b/lib/password.ts
+new file mode 100644
+index 0000000..78792cb
+--- /dev/null
++++ b/lib/password.ts
+@@ -0,0 +1,26 @@
++import bcrypt from "bcryptjs";
++
++// Todo lo que tiene que ver con guardar y comparar contraseñas de los usuarios del admin.
++// Lo usan el login (lib/auth.ts) y el alta y edicion de empleados (app/api/employees).
++
++// Un hash de bcrypt siempre arranca con $2a$, $2b$ o $2y$. Sirve para distinguir una contraseña
++// ya cifrada de una vieja que quedo guardada tal cual se escribio.
++export function isHashed(value: string) {
++  return /^\$2[aby]\$\d{2}\$/.test(value);
++}
++
++// Cifra una contraseña para guardarla en la base. Es de ida nomas: del hash no se puede volver
++// a la contraseña. El 12 es cuanto trabajo le cuesta calcularlo, y con ese valor probar millones
++// de claves se vuelve lentisimo para alguien que se robe la base, pero el login casi ni lo nota.
++export function hashPassword(plain: string) {
++  return bcrypt.hash(plain, 12);
++}
++
++// Compara lo que escribieron en el login contra lo guardado.
++// Si lo guardado todavia es una contraseña vieja sin cifrar la compara directo, para que nadie
++// quede afuera del panel hasta que se corra scripts/hash-passwords.mjs. Cuando esten todas
++// convertidas, la linea del isHashed se puede borrar.
++export async function verifyPassword(plain: string, stored: string) {
++  if (!isHashed(stored)) return plain === stored;
++  return bcrypt.compare(plain, stored);
++}
+diff --git a/b/lib/read-json.ts b/b/lib/read-json.ts
+new file mode 100644
+index 0000000..5991ed6
+--- /dev/null
++++ b/lib/read-json.ts
+@@ -0,0 +1,16 @@
++// Lee la respuesta de la API en las pantallas del admin. Se usa pegado al fetch:
++// fetch("/api/branches").then(readJson).
++// fetch no tira error cuando el servidor contesta 4xx o 5xx, por eso las pantallas mostraban el
++// cartel de guardado aunque hubiera fallado. Aca si se tira, y lo agarra el catch de cada una.
++// Si la sesion vencio (401) manda al login, porque desde esa pantalla ya no se puede hacer nada.
++export async function readJson(response: Response) {
++  if (response.status === 401) {
++    // Va con recarga completa y no con el router de Next, para que tambien se borre de memoria
++    // la sesion vieja que quedo cargada en el panel.
++    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
++    window.location.href = "/admin/login";
++  }
++  const data = await response.json().catch(() => null);
++  if (!response.ok) throw new Error(data?.msg || `HTTP ${response.status}`);
++  return data;
++}
+diff --git a/b/lib/session.ts b/b/lib/session.ts
+new file mode 100644
+index 0000000..8829a4c
+--- /dev/null
++++ b/lib/session.ts
+@@ -0,0 +1,29 @@
++import { getServerSession } from "next-auth";
++import { NextResponse } from "next/server";
++import AdminModel from "@/app/models/admin";
++import { authOptions, type IAdminSession } from "@/lib/auth";
++import connectDB from "@/lib/db";
++
++// Revisa que quien llama a la API este logueado en el admin. Va en la primera linea de cada ruta
++// privada, porque proxy.ts protege las pantallas de /admin/dashboard pero no las rutas de /api.
++// Si puede pasar devuelve null. Si no, devuelve la respuesta de error ya armada y la ruta solo
++// la retorna: 401 si no hay sesion y 403 si hay pero el rol no alcanza.
++// role: con "ADMIN" un empleado comun queda afuera. Lo usan empleados y sucursales, que en el
++// menu tambien aparecen solo para administradores.
++export async function requireSession(role?: "ADMIN") {
++  const session = await getServerSession(authOptions);
++  const sessionUser = session?.user as IAdminSession | undefined;
++  if (!sessionUser?._id) return unauthorized();
++
++  // La sesion dura 30 dias y vive en la cookie, no en la base. Por eso se busca al usuario en cada
++  // pedido: si lo borraron o le cambiaron el rol, se nota en el momento y no cuando vence la cookie.
++  await connectDB();
++  const user = await AdminModel.findById(sessionUser._id).select("role").lean<{ role?: string }>();
++  if (!user) return unauthorized();
++  if (role && user.role !== role) return NextResponse.json({ msg: "FORBIDDEN" }, { status: 403 });
++  return null;
++}
++
++function unauthorized() {
++  return NextResponse.json({ msg: "UNAUTHORIZED" }, { status: 401 });
++}
+diff --git a/package.json b/package.json
+index 977e901..34a18a5 100644
+--- a/package.json
++++ b/package.json
+@@ -23,4 +23,5 @@
+     "@radix-ui/react-toast": "^1.3.1",
+     "axios": "^1.7.3",
++    "bcryptjs": "^3.0.3",
+     "class-variance-authority": "^0.7.0",
+     "cloudinary": "^2.5.1",
+diff --git a/b/scripts/hash-passwords.mjs b/b/scripts/hash-passwords.mjs
+new file mode 100644
+index 0000000..6889ab1
+--- /dev/null
++++ b/scripts/hash-passwords.mjs
+@@ -0,0 +1,34 @@
++// Cifra las contraseñas de los usuarios del admin que quedaron guardadas tal cual se escribieron.
++// Se corre una sola vez por base de datos, despues de subir la version nueva del login:
++//   node --env-file=.env.local scripts/hash-passwords.mjs
++// Asi solo muestra cuantas va a convertir. Para que escriba de verdad hay que agregar --apply.
++// Cuidado si otra version vieja del sistema usa la misma base: esa compara la contraseña sin
++// cifrar, asi que nadie podria entrar mas por ahi.
++import bcrypt from "bcryptjs";
++import mongoose from "mongoose";
++
++const apply = process.argv.includes("--apply");
++
++await mongoose.connect(process.env.MONGO_URL);
++const users = mongoose.connection.db.collection("admin_users");
++console.log(`Base: ${mongoose.connection.db.databaseName}`);
++
++let pending = 0;
++for await (const user of users.find({}, { projection: { username: 1, password: 1 } })) {
++  // Las que ya arrancan como un hash de bcrypt se saltean, por eso se puede correr dos veces.
++  if (typeof user.password !== "string" || /^\$2[aby]\$\d{2}\$/.test(user.password)) continue;
++  pending++;
++  console.log(`${apply ? "Convertida" : "Sin cifrar"}: ${user.username}`);
++  if (apply) {
++    // El filtro lleva la contraseña vieja: si alguien la cambio desde el panel justo en el medio,
++    // no se la pisa.
++    await users.updateOne(
++      { _id: user._id, password: user.password },
++      { $set: { password: await bcrypt.hash(user.password, 12) } }
++    );
++  }
++}
++
++if (!pending) console.log("No queda ninguna contraseña sin cifrar.");
++else if (!apply) console.log(`Son ${pending}. Para convertirlas, volve a correrlo con --apply.`);
++await mongoose.disconnect();
